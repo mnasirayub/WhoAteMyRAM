@@ -28,6 +28,7 @@ Windows, in `windows/`:
 - `Model.cs`: history, leak verdicts, ownership, layers; `Engine.cs`: rates, findings, saved history
 - `Story.cs`: the answer in one line, and who took or gave back memory
 - `App.cs`: sampling every 2 s with a window and every 10 s without, deep scan, settings, single instance, tray icon, which stays when the window closes
+- `Updates.cs`: Update Watch, the record of versions and the comparison
 - `Advisor.cs`: finds unused services, programs and startup entries from an allow list and from evidence; `Tray.cs`: the tray panel and the Optimize page
 - `setup/Setup.cs`: the setup program; it unpacks the files and runs `install.ps1`
 - `Services.cs`: lists services; stops or starts one through a short-lived elevated PowerShell. Names are checked against an allow list before they reach its command line, and it uses .NET only, so no module from a user folder is loaded with administrator rights
@@ -39,6 +40,13 @@ Ubuntu, in `src/` and `web/`: the same parts in JavaScript, reading /proc, with 
 Split a series into 8 windows and take each window's *minimum*. Garbage collection makes totals saw-tooth, but a leak raises the floor.
 A leak needs: enough growth, floors rising in at least 6 of 7 steps, no single jump holding over 60% of growth, and growth that has not levelled off.
 5 minutes of evidence gives "suspected", 30 minutes gives "likely".
+
+## Update Watch
+Every 5 minutes each program with at least 30 MB that has run for 10 minutes gets one reading: version, reserved memory, number of processes. Reserved memory is used because memory in RAM also falls when other programs need room. Today keeps all readings, a past day only its median. 60 days are kept in `updates.txt`, about 150 KB for 60 programs.
+- **Version**: Windows reads the file version, or the folder name of a Store app. A file newer than its process is skipped, because the process still runs the old one. Ubuntu asks the snap, the Flatpak or dpkg, and skips deleted files for the same reason.
+- **Comparison**: up to 14 days on each side of every version change, by medians. The step must be 50 MB and 15%, 90% of all pairs of days must agree, and at least half of the step must appear right at the change, which rules out slow growth. The clearest step wins, so a later update does not take the blame.
+- **Firm** needs 7 days on both sides, 95% agreement and a similar number of processes. Otherwise it says "maybe".
+- **Checked** with simulated programs (4,000 each, day-to-day noise of 10%, 30% and 60% with memory from one day to the next): without a real step, at most 2% got a firm "heavier". A real step of 40% was found firmly in 92 to 98% at 10% noise, but only in 11 to 23% at 30% noise. It prefers to miss a change over blaming an update wrongly.
 
 ## Interface
 - **Idea**: memory as geology. The overview is a cross-section (time runs left to right) ending in a core sample of now. Deepest is what can never leave RAM, on top is what is free. The "Taken" line separates memory in use from memory that is available.

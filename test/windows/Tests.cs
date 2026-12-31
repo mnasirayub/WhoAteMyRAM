@@ -114,6 +114,40 @@ public static class Tests
                 int l = 999, r = -1, t = 999, m = -1, L = 999, R = -1, T0 = 999, M = -1; for (int y = 0; y < 80; y++) for (int x = 0; x < 120; x++) { System.Drawing.Color c = b.GetPixel(x, y); if (c.R > 100) { L = Math.Min(L, x); R = Math.Max(R, x); T0 = Math.Min(T0, y); M = Math.Max(M, y); } if (c.G > 100) { l = Math.Min(l, x); r = Math.Max(r, x); t = Math.Min(t, y); m = Math.Max(m, y); } }
                 Ok(r >= 0 && Math.Abs((l - L) - (R - r)) <= 1 && Math.Abs((t - T0) - (M - m)) <= 1 && l - L >= 3 && R - r >= 3, n + " at " + z + ": left " + (l - L) + " right " + (R - r) + " top " + (t - T0) + " bottom " + (M - m)); Ok(Math.Abs(R - 99) <= 1, "right edge " + R);
             } });
+        Test("an update is judged by the days before and after it", () => {
+            Func<string, int[], int, Seen[]> run = (ver, mb, procs) => mb.Select(m => new Seen { Key = "app:chat", Label = "Chat", Version = ver, Count = 50, Mb = new List<int> { m }, Procs = new List<int> { procs } }).ToArray();
+            DateTime d0 = new DateTime(2026, 1, 1, 12, 0, 0); Func<int, Seen[][], Upgrade> cmp = (late, l) => { List<Seen> all = l.SelectMany(i => i).ToList(); for (int i = 0; i < all.Count; i++) all[i].Day = d0.AddDays(i).ToString("yyyy-MM-dd"); return Updates.Compare(all, d0.AddDays(all.Count - 1 + late)); };
+            Func<int[], int[], Effect> two = (a, b) => cmp(0, new Seen[][] { run("1", a, 5), run("2", b, 5) }).Effect; int[] low = { 400, 410, 390, 420, 400, 405, 395 }, high = { 550, 560, 555, 545, 570, 550, 552 };
+            Ok(cmp(0, new Seen[][] { run("1", low, 5) }) == null, "one version");
+            Upgrade c = cmp(0, new Seen[][] { run("4.40", low, 5), run("4.41", high, 5) }); Eq(c.Effect, Effect.Heavier); Eq(c.From + ">" + c.To + " " + c.Day, "4.40>4.41 2026-01-08"); Eq(c.Before, 400.0 * MB); Eq(c.After, 552.0 * MB); Eq(c.DaysBefore + "," + c.DaysAfter + "," + c.Split + "," + c.Bars.Length, "7,7,7,14");
+            Eq(two(new int[] { 400, 410, 390, 420 }, new int[] { 550, 560, 555, 545 }), Effect.MaybeHeavier); Eq(two(new int[] { 400, 410, 390, 420 }, new int[] { 550, 560, 555 }), Effect.Learning); Eq(two(new int[] { 400, 410, 390 }, new int[] { 550, 560, 555, 560 }), Effect.Learning);
+            Eq(two(high, low), Effect.Lighter);
+            Eq(two(new int[] { 300, 900, 350, 700, 400, 800, 300 }, new int[] { 900, 400, 850, 700, 500, 800, 750 }), Effect.Same); Eq(two(new int[] { 100, 101, 100, 102 }, new int[] { 140, 141, 140, 142 }), Effect.Same); Eq(two(new int[] { 2000, 2001, 2000, 2002 }, new int[] { 2100, 2101, 2100, 2102 }), Effect.Same);
+            Eq(two(new int[] { 400, 440, 480, 520, 560, 600, 640 }, new int[] { 660, 700, 740, 780, 820, 860, 900 }), Effect.Same);
+            Eq(cmp(0, new Seen[][] { run("1", low, 6), run("2", high, 14) }).Effect, Effect.MaybeHeavier);
+            c = cmp(0, new Seen[][] { run("1", low, 5), run("2", new int[] { 600, 605, 602 }, 5), run("3", new int[] { 600, 604, 601, 603, 600 }, 5) }); Eq(c.Effect + " " + c.From + ">" + c.To + " now " + c.Now, "Heavier 1>2 now 3");
+            Ok(cmp(0, new Seen[][] { run("1", low, 5), run("2", high, 5), run("1", new int[] { 400 }, 5) }) == null, "side by side");
+            Seen[] few = run("2", new int[] { 550, 560, 555, 545 }, 5); few[3].Count = 3; Eq(cmp(0, new Seen[][] { run("1", low, 5), few }).Effect, Effect.Learning);
+            Eq(cmp(23, new Seen[][] { run("1", low, 5), run("2", high, 5) }).Effect, Effect.Heavier); Ok(cmp(30, new Seen[][] { run("1", low, 5), run("2", high, 5) }) == null, "old news"); });
+        Test("the record of versions survives a restart and stays small", () => {
+            string dir = Path.Combine(Path.GetTempPath(), "whoatemyram-test-" + Guid.NewGuid().ToString("N")); DateTime d0 = new DateTime(2026, 1, 1, 12, 0, 0); long early = 1000;
+            Func<int, Proc[], WhoAteMyRAM.View> view = (n, ps) => { Engine e = new Engine(null); e.Ingest(S(100, ps)); return e.View(); }; Func<Proc, string> one = p => "1";
+            try
+            {
+                Updates u = new Updates(dir); u.Note(view(0, new Proc[] { P(9, "chat.exe", priv: 400 * MB, start: early), P(10, "chat.exe", priv: 100 * MB, start: early), P(11, "tiny.exe", priv: 5 * MB, start: early), P(12, "node.exe", priv: 900 * MB, start: early), P(13, "svchost.exe", svc: "X", priv: 900 * MB, start: early), P(14, "new.exe", priv: 900 * MB, start: (long)(d0.ToUniversalTime() - new DateTime(1970, 1, 1)).TotalMilliseconds - 60000), P(15, "odd.exe", priv: 900 * MB, start: early) }).Groups, d0, p => p.Name == "odd.exe" ? "" : "1");
+                Eq(string.Join(" ", u.List.Select(i => i.Key + " " + i.Version + " " + i.Mb[0] + " " + i.Procs[0]).ToArray()), "app:chat 1 500 2");
+                Proc a = P(9, "chat.exe", priv: 400 * MB, start: early), b = P(10, "chat.exe", priv: 400 * MB, start: early); a.Path = @"C:\a\chat.exe"; b.Path = @"C:\b\chat.exe"; u.Note(view(0, new Proc[] { a, b }).Groups, d0, p => p == a ? "1" : "2"); Eq(u.List[0].Count, 1);
+                foreach (int m in new int[] { 400, 900 }) u.Note(view(0, new Proc[] { P(9, "chat.exe", priv: m * MB, start: early) }).Groups, d0, one);
+                u = new Updates(dir); Eq(string.Join(",", u.List[0].Mb.Select(m => m.ToString()).ToArray()), "500,400,900"); Proc[] later = { P(9, "chat.exe", priv: 400 * MB, start: early) };
+                u.Note(view(0, later).Groups, d0.AddDays(1), one); Eq(u.List.Count + " " + u.List[0].Mb.Count + " " + u.List[0].Mb[0] + " " + u.List[0].Count, "2 1 500 3");
+                u = new Updates(dir); u.Note(view(0, later).Groups, d0.AddDays(61), one); Eq(string.Join(" ", u.List.Select(i => i.Day).ToArray()), "2026-01-02 2026-03-03");
+                File.WriteAllText(Path.Combine(dir, "updates.txt"), "x\n2026-01-01|app:a|1|A|x|1|1\n2026-01-01|app:a|1|A|3||\n||||||\n"); u = new Updates(dir); Eq(u.List.Count, 0); u.Note(view(0, later).Groups, d0, p => "1|2\n3"); Eq(new Updates(dir).List.Count, 1);
+            }
+            finally { Directory.Delete(dir, true); } });
+        Test("a heavier program becomes a finding, a lighter one does not", () => {
+            Engine e = new Engine(null); Proc p = P(9, "chat.exe"); e.Ingest(S(10, p)); Upgrade c = new Upgrade { Key = "app:chat", Label = "Chat", From = "4.40", To = "4.41", Now = "4.41", Day = "2026-01-08", Before = 400 * MB, After = 552 * MB, DaysBefore = 7, DaysAfter = 7, Agree = 1, Effect = Effect.Heavier };
+            e.Changes = new List<Upgrade> { c }; Finding f = Find(e, "update"); Eq(f.Title, "Chat is 38% heavier since version 4.41"); Eq(f.Severity, Engine.Warning); Eq(f.Proc, p); Eq(f.Id, "update:app:chat:4.41"); // the same after a restart of the program, so it is told once
+            c.Effect = Effect.MaybeHeavier; f = Find(e, "update"); Ok(f.Title.StartsWith("Chat may be 38% heavier"), f.Title); Eq(f.Severity, Engine.Note); c.Effect = Effect.Lighter; Ok(Find(e, "update") == null, "lighter"); });
         Test("numbers read well", () => { Eq(Fmt.Size(1.5 * GB), "1.5 GB"); Eq(Fmt.Size(80 * MB), "80 MB"); Eq(Fmt.Pct(0), "0%"); Eq(Fmt.Span(120), "2 minutes"); });
         return Done("unit");
     }
@@ -162,6 +196,7 @@ public static class Tests
             Test("folder sizes are exact", () => {
                 string d = Path.Combine(Path.GetTempPath(), "whoatemyram-space-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(d + @"\a\b");
                 try { File.WriteAllBytes(d + @"\1", new byte[1000]); File.WriteAllBytes(d + @"\a\b\2", new byte[234]); Place p = new Place { Path = d }; Ok(Space.Measure(p, () => false), "found"); Eq(p.Bytes, 1234L); Eq(p.Files, 2L); Ok(!p.Partial, "partial"); } finally { Directory.Delete(d, true); } });
+            Test("the version of a running program is read, and not from a file that is newer than the process", () => { Proc p = Of(Probe.Snap(), small); string v = Probe.Version(p); Ok(v.StartsWith("10.0"), v); Eq(Probe.Version(new Proc { Path = p.Path, Start = 1 }), ""); Eq(Probe.Version(new Proc { Path = @"C:\no\such.exe", Start = p.Start }), ""); Eq(Probe.Packaged(@"C:\Program Files\WindowsApps\Maker.Chat_4.41.105.0_x64__abc123\app\Chat.exe"), "4.41.105"); });
             Test("a reading is fast", () => { Stopwatch w = Stopwatch.StartNew(); for (int i = 0; i < 20; i++) Probe.Snap(); double ms = w.ElapsedMilliseconds / 20.0; Console.WriteLine("  one reading: " + ms + " ms"); Ok(ms < 60, ms + " ms"); });
         }
         finally { foreach (Process p in mine) if (!p.HasExited) p.Kill(); }

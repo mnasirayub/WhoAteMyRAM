@@ -52,7 +52,7 @@ namespace WhoAteMyRAM
 
     public sealed partial class Canvas : Control
     {
-        public static readonly string[] Tabs = { "Overview", "Programs", "Findings", "Kernel", "Startup", "Storage", "Settings", "Services", "Optimize" }; static readonly int[] Order = { 0, 8, 1, 7, 2, 3, 4, 5, 6 }; // from top to bottom
+        public static readonly string[] Tabs = { "Overview", "Programs", "Findings", "Kernel", "Startup", "Storage", "Settings", "Services", "Optimize", "Updates" }; static readonly int[] Order = { 0, 8, 1, 7, 2, 9, 3, 4, 5, 6 }; // from top to bottom
         sealed class Hit { public Rectangle R; public Action Click; public string Tip, Key; public bool Row; }
         sealed class Plot { public Rectangle R; public Func<Point, string> Tip; public Func<int, int> Snap; public Func<Point, string> Key; }
 
@@ -165,7 +165,7 @@ namespace WhoAteMyRAM
             {
                 int top = Header(x, w, false);
                 clip = new Rectangle(side, top, W - side, H - top); room[0] = clip.Height; int y0 = top - (int)at[0];
-                int end = tab == 0 ? Overview(x, y0, w) : tab == 1 ? Programs(x, y0, w) : tab == 2 ? Findings(x, y0, w) : tab == 3 ? Kernel(x, y0, w) : tab == 4 ? Startup(x, y0, w) : tab == 5 ? Storage(x, y0, w) : tab == 7 ? ServiceList(x, y0, w) : tab == 8 ? Optimize(x, y0, w) : Settings(x, y0, w);
+                int end = tab == 0 ? Overview(x, y0, w) : tab == 1 ? Programs(x, y0, w) : tab == 2 ? Findings(x, y0, w) : tab == 3 ? Kernel(x, y0, w) : tab == 4 ? Startup(x, y0, w) : tab == 5 ? Storage(x, y0, w) : tab == 7 ? ServiceList(x, y0, w) : tab == 8 ? Optimize(x, y0, w) : tab == 9 ? UpdateWatch(x, y0, w) : Settings(x, y0, w);
                 height[0] = end - y0 + S(36); Limit(0); Bar(0, W, top, H);
                 clip = all; Box(Look.Page, side, 0, W - side, top); Header(x, w, true); if (at[0] > 0) Box(Look.Line, side, top, W - side, 1);
                 reveal = null;
@@ -202,7 +202,7 @@ namespace WhoAteMyRAM
                 Add(r, () => { if (t != tab) search.Text = ""; Go(t); }, wide ? null : Tabs[i]);
             }
             if (!wide) { Rectangle r = new Rectangle(S(12), H - S(56), S(36), S(36)); Round(Look.Ink, r, 6); Icons.Draw(g, "Search", r, S(18), app.Scanning ? Look.Ink2 : Look.Page); Add(r, Scan, app.Scanning ? "Scanning\u2026" : "Deep scan"); return; }
-            y = H - S(178); if (v != null && y > S(74 + 39 * 9)) { y = Meter("RAM", (1 - (double)v.Now.Available / v.Now.Total) * 100, m, y, w - m * 2); y = Meter("CPU", v.Cpu, m, y, w - m * 2); }
+            y = H - S(178); if (v != null && y > S(74 + 39 * Order.Length)) { y = Meter("RAM", (1 - (double)v.Now.Available / v.Now.Total) * 100, m, y, w - m * 2); y = Meter("CPU", v.Cpu, m, y, w - m * 2); }
             y = H - S(82); Button(app.Scanning ? "Scanning\u2026" : "Deep scan", m, y, Scan, true, false, false, w - m * 2); ScanResult s = app.Result;
             Text(app.Scanning ? "Takes up to 20 seconds" : s != null ? "Last scan " + s.At.ToString("t") : "Drivers, startup and disk", small, Look.Ink2, m, y + S(40), w - m * 2, S(20));
         }
@@ -270,6 +270,7 @@ namespace WhoAteMyRAM
         {
             int page = shown != null ? 1 : 0; bool typing = search.Focused; if (Mini && k != Keys.Tab && k != (Keys.Shift | Keys.Tab) && k != Keys.Enter && k != Keys.Space) { if (k == Keys.Escape) FindForm().Close(); return true; }
             if (k >= (Keys.Control | Keys.D1) && k <= (Keys.Control | Keys.D9)) Go(Order[(int)(k & Keys.KeyCode) - (int)Keys.D1]);
+            else if (k == (Keys.Control | Keys.D0)) Go(Order[9]);
             else if (k == Keys.F5) Scan();
             else if (k == (Keys.Control | Keys.F)) { typeHere = true; Go(tab == 7 ? 7 : 1); Refresh(); Ui(() => { search.Visible = true; search.Focus(); }); }
             else if (k == Keys.Escape && !typing) { if (confirm != null) confirm = null; else Close(); Redraw(); }

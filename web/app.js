@@ -32,8 +32,8 @@ function tip(e, text) {
 
 // ---- state
 let live = null, hist = null, deep = null, prefs = null, tab = 'Overview', past = null, query = '', sort = 'private', open = new Set(), shown = null;
-let advice = null, flipped = new Set(), working = false;
-const TABS = { Overview: overview, Optimize: optimize, Programs: programs, Findings: findings, Kernel: kernel, Startup: startup, Storage: storage, Settings: settings };
+let watch = null, advice = null, flipped = new Set(), working = false;
+const TABS = { Overview: overview, Optimize: optimize, Programs: programs, Findings: findings, Updates: updates, Kernel: kernel, Startup: startup, Storage: storage, Settings: settings };
 
 const pic = name => h('svg', { class: 'ic', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: ICONS[name] }));
 
@@ -51,7 +51,7 @@ function draw() {
   $('#view').replaceChildren(...[TABS[tab]()].flat(9).filter(Boolean));
   if (typing !== false && $('#q')) { $('#q').focus(); $('#q').setSelectionRange(typing, typing); }
 }
-function go(t) { tab = t; if (t === 'Optimize') look(); tip(); draw(); scrollTo(0, 0); }
+function go(t) { tab = t; if (t === 'Optimize') look(); if (t === 'Updates') poll(); tip(); draw(); scrollTo(0, 0); }
 
 // ---- optimize
 async function look() { try { advice = await call('advice'); } catch (e) { toast(e.message); } if (tab === 'Optimize') draw(); }
@@ -238,6 +238,26 @@ async function saveReport() {
   } catch (e) { toast(e.message); }
 }
 
+// ---- update watch
+const date = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+function updates() {
+  if (!watch) return h('h1', null, 'Reading the record…');
+  const heavy = c => /heavier$/.test(c.effect), sure = c => !c.effect.startsWith('maybe'), l = watch.changes.filter(heavy), firm = l.filter(sure);
+  const known = watch.changes.filter(c => c.effect !== 'learning'), young = watch.changes.filter(c => c.effect === 'learning'), plural = (n, t) => `${n} ${t}${n === 1 ? '' : 's'}`;
+  const title = firm.length ? `${firm.length === 1 ? firm[0].label : firm.length + ' programs'} got heavier with an update` : l.length ? `${l.length === 1 ? l[0].label : l.length + ' programs'} may have got heavier with an update` : known.length ? 'No update made a program heavier' : 'Watching for updates';
+  const otherWork = c => Math.abs(c.procsBefore - c.procsAfter) >= 2 && Math.max(c.procsBefore, c.procsAfter) > 1.25 * Math.min(c.procsBefore, c.procsAfter);
+  const why = c => c.effect === 'same' ? 'Too small or too mixed' : sure(c) ? 'A clear step' : otherWork(c) ? 'Can be different work' : c.daysBefore < 7 || c.daysAfter < 7 ? 'More days will tell' : 'Some days differ';
+  const verdict = c => c.effect === 'same' ? 'No clear change' : `${sure(c) ? '' : 'Maybe '}${c.percent}% ${heavy(c) ? 'heavier' : 'lighter'}`;
+  const two = (a, b) => [h('div', null, a), h('div', { class: 'dim small' }, b)], name = c => two(c.label, `${c.from} to ${c.to}, ${date(c.day)}`);
+  const bars = c => h('div', { class: 'days', role: 'img', 'aria-label': `Typical memory for each day, ${c.daysBefore} before and ${c.daysAfter} since the update` }, c.bars.map((b, i) => h('i', { class: i < c.split ? '' : i === c.split ? 'new first' : 'new', style: `height:${Math.max(5, b / Math.max(...c.bars) * 100)}%`, onmousemove: e => tip(e, `${i < c.split ? 'Before' : 'Since'} the update: ${size(b)}`), onmouseleave: () => tip() })));
+  return [h('h1', null, title), h('p', { class: 'lead' }, 'Update Watch compares what each program holds before and after an update. The record stays on this computer.'),
+    known.length ? h('section', null, table(['Program', 'One bar for each day', '#Before', '#Since', 'Result'], known.map(c => [name(c), bars(c), two(size(c.before), plural(c.daysBefore, 'day')), two(size(c.after), plural(c.daysAfter, 'day')), two(verdict(c), why(c))]))) : '',
+    young.length ? h('section', null, h('h2', null, 'Still learning'), table(['Program', '#Days before', '#Days since', 'What is missing'], young.map(c => [name(c), c.daysBefore, c.daysAfter, c.daysBefore < 4 ? 'Too few days before this update' : plural(4 - c.daysAfter, 'more day') + ' of use']))) : '',
+    watch.changes.length ? '' : h('p', null, watch.programs ? `Watching ${plural(watch.programs, 'program')} since ${date(watch.since)}. When one of them is updated, it appears here.` : 'The first programs are noted once they have been open for ten minutes.'),
+    h('section', null, h('h2', null, 'How sure is it?'), h('p', { class: 'dim' }, 'A first answer needs 4 days of use before the update and 4 after it, and says “maybe”. A firm answer needs 7 and 7, nearly every day on the same side, and about as many processes as before.'),
+      h('p', { class: 'dim' }, 'Only days on which WhoAteMyRAM is running are noted, and a day counts after half an hour of use. Steps under 50 MB or 15% are left out, and so is growth that began before the update. Snaps, Flatpaks and installed packages are watched.'))];
+}
+
 // ---- deep scan views
 const needScan = what => [h('h1', null, what), h('p', { class: 'lead' }, 'Press Deep scan. It takes up to 20 seconds, only reads, and changes nothing.')];
 const table = (heads, rows) => h('div', { class: 'scroll' }, h('table', null, h('thead', null, h('tr', null, heads.map(t => h('th', { class: t[0] === '#' ? 'num' : '' }, t.replace('#', ''))))), h('tbody', null, rows.map(r => h('tr', null, r.map((c, i) => h('td', { class: heads[i][0] === '#' ? 'num' : '' }, c)))))));
@@ -313,8 +333,8 @@ function fail(t) { $('#alert').hidden = !t; $('#alert').textContent = t ?? ''; }
 async function poll() {
   try {
     const slow = !hist || tab === 'Overview' || tab === 'Kernel';
-    const [l, st, hs, dp] = await Promise.all([call('live'), tab === 'Overview' ? call('layers') : past, slow ? call('history') : hist, tab === 'Kernel' || !deep ? call('scan') : deep]);
-    live = l; past = st; hist = hs; deep = dp;
+    const [l, st, hs, dp, up] = await Promise.all([call('live'), tab === 'Overview' ? call('layers') : past, slow ? call('history') : hist, tab === 'Kernel' || !deep ? call('scan') : deep, tab === 'Updates' ? call('updates') : watch]);
+    live = l; past = st; hist = hs; deep = dp; watch = up;
     fail(l.error && 'Reading the system failed: ' + l.error);
     if (!pressed && !$('#confirm').open && !(getSelection()?.toString())) draw();
   } catch (e) { fail(e.message); }

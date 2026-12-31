@@ -18,7 +18,7 @@
   <a href="#development">Development</a>
 </p>
 
-WhoAteMyRAM is a small, native memory monitor. It accounts for all of your physical RAM, names the program that is really behind each process, proves which ones are leaking, and helps you turn off what you do not use.
+WhoAteMyRAM is a small, native memory monitor. It accounts for all of your physical RAM, names the program that is really behind each process, proves which ones are leaking, notices when an update makes a program heavier, and helps you turn off what you do not use.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
@@ -46,7 +46,7 @@ git clone https://github.com/mnasirayub/WhoAteMyRAM.git
 cd WhoAteMyRAM
 sudo apt install nodejs npm
 npm run build:deb
-sudo apt install ./dist/whoatemyram_3.1.0_all.deb
+sudo apt install ./dist/whoatemyram_3.2.0_all.deb
 whoatemyram
 ```
 
@@ -61,6 +61,15 @@ A big number is not a leak. WhoAteMyRAM watches how memory grows and shows its e
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/findings-dark.png">
   <img src="docs/images/findings-light.png" alt="Findings: a program that is leaking memory, with the evidence and advice.">
+</picture>
+
+### Notices when an update made a program heavier
+
+Programs update themselves, and nobody tells you that the new version needs a third more memory. **Update Watch** compares each program before and after every update and says how sure it is.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/updates-dark.png">
+  <img src="docs/images/updates-light.png" alt="Update Watch: programs with one bar for each day before and after an update, and the result, such as 38% heavier.">
 </picture>
 
 ### Turns off what you do not use
@@ -105,6 +114,7 @@ Measured on one Windows 11 computer:
 | **Programs** | Processes grouped by owner: the project behind `node.exe`, the service behind `svchost.exe`, the app behind a WebView |
 | **Services** (Windows) | Each service with its RAM, maker and purpose, and what stops working if you stop it |
 | **Findings** | Leaks of memory, handles, threads and graphics objects, dev servers left behind, duplicates, busy CPU |
+| **Updates** | Which programs got heavier or lighter with an update, and which are still being compared |
 | **Kernel** | Memory held by drivers, which program lists do not show |
 | **Startup** | What starts with your computer, and what it costs |
 | **Storage** | Where disk space piles up. It only measures |
@@ -121,6 +131,21 @@ The history of a process is split into 8 periods, and the lowest point of each i
 - 5 minutes of a rising floor: *possible leak*
 - 30 minutes: *leaking*
 - Single jumps and warm-up growth do not count
+
+</details>
+
+<details>
+<summary><b>When is an update blamed?</b></summary>
+
+<br>
+
+While it runs, WhoAteMyRAM notes the version and the reserved memory of each program every 5 minutes, and keeps one number for each day.
+
+- 4 days of use before and 4 after the update: *maybe*
+- 7 and 7 days, at least 95% of all day-by-day comparisons on the same side, and about as many processes as before: *heavier* or *lighter*
+- Steps under 50 MB or 15%, and growth that began before the update, do not count
+
+It shows that the change came with the update. It cannot see why, so if you also began to use the program differently that week, keep this in mind. The first result needs at least a week or two. Development runtimes such as Node.js are left out, because their memory depends on your project.
 
 </details>
 

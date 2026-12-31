@@ -19,7 +19,7 @@ namespace WhoAteMyRAM
     {
         public const int Fast = 2000, Slow = 10000;
         public readonly Engine Engine; public readonly string Dir; public volatile View View; public volatile string Error; public volatile ScanResult Result; public volatile List<Svc> Services; public volatile bool WantServices; // only read while their page is open
-        public readonly Usage Usage; public volatile Advice Advice; public bool Told; int looking; long lookedAt = -1000000, unusedAt = -1; List<Unused> unused = new List<Unused>();
+        public readonly Usage Usage; public readonly Updates Updates; long notedAt = -1000000; public volatile Advice Advice; public bool Told; int looking; long lookedAt = -1000000, unusedAt = -1; List<Unused> unused = new List<Unused>();
         public bool Background = true; public volatile bool Watched; // Watched: somebody can see the window
         public event Action Changed;
         readonly AutoResetEvent wake = new AutoResetEvent(false); readonly Thread loop; volatile bool quit; Dictionary<uint, string[]> drivers; int scanning; long kernelAt = -1000000, savedAt;
@@ -27,7 +27,7 @@ namespace WhoAteMyRAM
 
         public App(string dir)
         {
-            Dir = dir; Engine = new Engine(dir); Usage = new Usage(dir);
+            Dir = dir; Engine = new Engine(dir); Usage = new Usage(dir); Updates = new Updates(dir);
             try { string s = File.ReadAllText(Prefs); Background = !s.Contains("\"background\":false"); Told = s.Contains("\"told\":true"); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             loop = new Thread(Loop) { IsBackground = true, Name = "sampling" };
         }
@@ -41,8 +41,16 @@ namespace WhoAteMyRAM
             long now = clock.ElapsedMilliseconds;
             if (now - kernelAt > (Watched ? 30000 : 120000)) { kernelAt = now; ReadKernel(); }
             if (now - savedAt > 300000) { savedAt = now; Engine.Save(); Usage.Save(); }
-            View v = Engine.View(); View = v; uint front = Probe.InFront(); if (front != 0 && front != Owner.Self) { Proc p = v.Now.Procs.FirstOrDefault(i => i.Pid == front); if (p != null) Usage.Note(p.Path); }
+            View v = Engine.View();
+            if (now - notedAt > 300000) { notedAt = now; Watch(v); }
+            v.Programs = Updates.Programs; v.Since = Updates.Since; View = v; uint front = Probe.InFront(); if (front != 0 && front != Owner.Self) { Proc p = v.Now.Procs.FirstOrDefault(i => i.Pid == front); if (p != null) Usage.Note(p.Path); }
             if (loop.IsAlive && now > 4000 && now - lookedAt > 600000) Look(null); if (WantServices && Watched) Services = WhoAteMyRAM.Services.List();
+        }
+        /// Notes how much each program holds and in which version. A record that cannot be written must not stop the readings.
+        void Watch(View v)
+        {
+            try { Updates.Note(v.Groups, DateTime.Now, Probe.Version); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            Engine.Changes = v.Changes = Updates.Changes(DateTime.Now);
         }
         void ReadKernel() { Engine.SetKernel((int)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds, Probe.Tags(), Probe.Zombies(), drivers); }
         void Loop()
@@ -77,10 +85,10 @@ namespace WhoAteMyRAM
             t.SetApartmentState(ApartmentState.STA); t.Start(); // the shortcut reader is a COM object that wants this
         }
         /// True if the user has been told about all of these before, also in an earlier run. Remembers them.
-        public bool Knows(List<Tip> l)
+        public bool Knows(IEnumerable<string> ids)
         {
             string f = Path.Combine(Dir, "told.txt"); HashSet<string> old = new HashSet<string>(); try { foreach (string s in File.ReadAllLines(f)) old.Add(s); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            string[] add = l.Select(t => t.Id).Where(i => !old.Contains(i)).ToArray(); if (add.Length == 0) return true; try { Directory.CreateDirectory(Dir); File.AppendAllLines(f, add); } catch (IOException) { } catch (UnauthorizedAccessException) { } return false;
+            string[] add = ids.Where(i => !old.Contains(i)).ToArray(); if (add.Length == 0) return true; try { Directory.CreateDirectory(Dir); File.AppendAllLines(f, add); } catch (IOException) { } catch (UnauthorizedAccessException) { } return false;
         }
         /// Does what the user ticked and agreed to. Returns what happened, in words.
         public string Optimize(List<Tip> list)
@@ -233,8 +241,9 @@ namespace WhoAteMyRAM
             foreach (Finding f in v.Findings) if (f.Severity == 0 && (f.Kind == "pressure" || f.Kind == "commit") && DateTime.Now - lowAt > TimeSpan.FromMinutes(30))
             { lowAt = DateTime.Now; Group g = Answer.Eater(v.Groups, v.Now.Total); tray.ShowBalloonTip(10000, "Your computer is running out of memory", g == null ? f.Evidence[0] : g.Label + " holds " + Fmt.Size(g.PrivWs) + " of RAM.", ToolTipIcon.Warning); return; }
             foreach (Finding f in v.Findings) if (f.Severity < 2 && f.Kind.EndsWith("-leak") && told.Add(f.Id)) { tray.ShowBalloonTip(10000, f.Title.Length > 60 ? f.Title.Substring(0, 60) : f.Title, f.Evidence[0], ToolTipIcon.Warning); return; }
+            foreach (Finding f in v.Findings) if (f.Severity < 2 && f.Kind == "update" && told.Add(f.Id) && !app.Knows(new string[] { f.Id })) { tray.ShowBalloonTip(10000, "An update made a program heavier", f.Title + ". Click the icon to see the comparison.", ToolTipIcon.Info); return; }
             Advice a = app.Advice; List<Tip> safe = a == null ? new List<Tip>() : a.Tips.Where(i => i.Safe).ToList(); bool fresh = false; foreach (Tip i in safe) fresh |= told.Add(i.Id);
-            if (fresh && !app.Knows(safe)) tray.ShowBalloonTip(10000, Fmt.Plural(safe.Count, "thing") + " can be stopped safely", string.Join(", ", safe.Take(4).Select(i => i.Title).ToArray()) + ". Click the icon to see them.", ToolTipIcon.Info);
+            if (fresh && !app.Knows(safe.Select(i => i.Id))) tray.ShowBalloonTip(10000, Fmt.Plural(safe.Count, "thing") + " can be stopped safely", string.Join(", ", safe.Take(4).Select(i => i.Title).ToArray()) + ". Click the icon to see them.", ToolTipIcon.Info);
         }
         protected override void Dispose(bool d) { if (d) { if (tray != null) tray.Dispose(); if (pop != null) pop.Dispose(); if (win != null) win.Dispose(); ui.Dispose(); } base.Dispose(d); }
     }

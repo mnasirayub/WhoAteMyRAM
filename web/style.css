@@ -100,6 +100,8 @@ input[type=search] { font: inherit; color: inherit; background: var(--panel); bo
 .act { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 14px; height: max-content; white-space: nowrap; font-weight: 550; } .act:hover { background: var(--hover); }
 .act.danger { border-color: var(--critical); color: var(--critical); } .act:disabled { opacity: .5; cursor: not-allowed; }
 
+.days { display: flex; align-items: end; gap: 2px; height: 36px; min-width: 200px; } .days i { width: 7px; background: color-mix(in srgb, var(--ink2) 55%, var(--page)); } .days .new { background: var(--blue); } .days .first { margin-left: 6px; }
+
 .chart { position: relative; } .chart svg { display: block; width: 100%; height: 96px; overflow: visible; }
 .chart path.l { fill: none; stroke: var(--blue); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; } .chart path.a { fill: var(--blue); opacity: .12; }
 .chart .cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink2); pointer-events: none; }
@@ -131,4 +133,4 @@ code { font: inherit; font-weight: 650; white-space: nowrap; }
   .finding { grid-template-columns: minmax(0, 1fr); } .finding .act { justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
-@media (forced-colors: active) { .ground svg, .sw, .bar, .track i, .cores i, label.set input, label.set input::after { forced-color-adjust: none; } }
+@media (forced-colors: active) { .ground svg, .sw, .bar, .days i, .track i, .cores i, label.set input, label.set input::after { forced-color-adjust: none; } }

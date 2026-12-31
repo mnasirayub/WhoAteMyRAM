@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace WhoAteMyRAM
@@ -98,6 +99,25 @@ public static class Probe
         foreach (KeyValuePair<string, string> d in devices)
             if (nt.StartsWith(d.Key, StringComparison.OrdinalIgnoreCase)) return d.Value + nt.Substring(d.Key.Length);
         return nt;
+    }
+
+    static readonly Regex package = new Regex(@"\\WindowsApps\\[^\\_]+_([\d.]+)_", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static readonly Dictionary<string, KeyValuePair<DateTime, string>> versions = new Dictionary<string, KeyValuePair<DateTime, string>>(StringComparer.OrdinalIgnoreCase);
+    static string Tidy(string v) { return v.EndsWith(".0") && v.Split('.').Length > 3 ? v.Substring(0, v.Length - 2) : v; }
+    /// Store apps carry their version in the name of their folder; the one inside the file is often never changed.
+    public static string Packaged(string path) { Match m = package.Match(path); return m.Success ? Tidy(m.Groups[1].Value) : ""; }
+    /// The version of a running program, or "" if it cannot be read or the file was replaced after the program started.
+    public static string Version(Proc p)
+    {
+        if (p.Path == "") return ""; string v = Packaged(p.Path); if (v != "") return v;
+        try
+        {
+            FileInfo f = new FileInfo(p.Path); if (!f.Exists) return ""; DateTime at = f.LastWriteTimeUtc > f.CreationTimeUtc ? f.LastWriteTimeUtc : f.CreationTimeUtc; if ((at - new DateTime(1970, 1, 1)).TotalMilliseconds > p.Start) return "";
+            KeyValuePair<DateTime, string> old; lock (versions) if (versions.TryGetValue(p.Path, out old) && old.Key == at) return old.Value;
+            FileVersionInfo i = FileVersionInfo.GetVersionInfo(p.Path); v = i.FileMajorPart + i.FileMinorPart + i.FileBuildPart + i.FilePrivatePart == 0 ? "" : Tidy(i.FileMajorPart + "." + i.FileMinorPart + "." + i.FileBuildPart + "." + i.FilePrivatePart);
+            lock (versions) versions[p.Path] = new KeyValuePair<DateTime, string>(at, v); return v;
+        }
+        catch { return ""; } // no right to read it, or not a path of this computer
     }
 
     // ---- per-process details that do not change, read once

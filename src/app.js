@@ -5,6 +5,7 @@ import { Engine, size } from './engine.js';
 import { base, task } from './owner.js';
 import { Advisor } from './advisor.js';
 import { scanSpace, drives } from './space.js';
+import { Updates } from './updates.js';
 import * as platform from './platform.js';
 
 const FAST = 2000, SLOW = 10000;
@@ -22,6 +23,7 @@ export class App {
     this.driverMap = {}; this.result = null; this.lastAsk = 0; this.error = null;
     this.prefs = { background: true }; this.chosen = false; // chosen: the user has set it, so it counts even without a tray icon
     try { this.prefs.background = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).background === true; this.chosen = true; } catch { /* first run */ }
+    this.updates = new Updates({ dir, version: p => collector.version?.(p) ?? '' });
     this.advisor = new Advisor({ dir, kill: (pid, start) => this.kill(pid, start) });
   }
 
@@ -32,9 +34,16 @@ export class App {
     const now = Date.now();
     if (now - (this.tagsAt || 0) > 30000) { this.tagsAt = now; await this.readKernel(); }
     if (now - (this.savedAt ??= now) > 300000) { this.savedAt = now; this.engine.save(); }
+    if (now - (this.notedAt || 0) > 300000) { this.notedAt = now; await this.watch(s.procs); }
     if (this.timer && now - (this.lookedAt || 0) > 600000) this.advice().catch(() => {}); // look for unused things every ten minutes
     this.onTick?.();
   }
+  /** Notes how much each program holds and in which version. A record that cannot be written must not stop the readings. */
+  async watch(procs) {
+    try { await this.updates.note(procs); } catch { /* disk full or read-only */ }
+    this.engine.changes = this.updates.changes();
+  }
+  watched() { return { changes: this.engine.changes, programs: this.updates.programs, since: this.updates.since }; }
   async readKernel() {
     const [tags, zombies] = [await this.collector.tags(), await this.collector.zombies(this.engine.last)];
     for (const t of tags) { t.drivers = this.driverMap[t.raw] ?? []; t.owner = KNOWN[t.tag]; }

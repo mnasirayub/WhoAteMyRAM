@@ -18,6 +18,7 @@ export function createServer(app, { secret }) {
   const api = {
     'GET /api/live': () => app.live(),
     'GET /api/findings': () => app.findings(),
+    'GET /api/updates': () => app.watched(),
     'GET /api/layers': () => app.layers(),
     'GET /api/history': () => app.history(),
     'GET /api/process': q => app.process(+q.get('pid'), +q.get('start')),

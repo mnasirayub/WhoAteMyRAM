@@ -1,7 +1,7 @@
 # Installs WhoAteMyRAM for the current user, or removes it with -Uninstall. Needs no administrator rights.
 param([switch] $Uninstall, [switch] $Autostart)
 $ErrorActionPreference = 'Stop'
-$version = '3.1.0'
+$version = '3.2.0'
 $to = Join-Path $env:LOCALAPPDATA 'Programs\WhoAteMyRAM'
 $data = Join-Path $env:LOCALAPPDATA 'WhoAteMyRAM'
 $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'WhoAteMyRAM.lnk'

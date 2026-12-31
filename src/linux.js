@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { fillSegments } from './segments.js';
 
 const TICK = 1e5; // 100 Hz clock ticks in 100 ns units
@@ -60,7 +61,27 @@ export function desktopEntry(body) {
   return { name: get('Name'), command: get('Exec').replace(/\s*%[a-zA-Z]/g, '').trim(), enabled: get('Hidden') !== 'true' && get('X-GNOME-Autostart-enabled') !== 'false' };
 }
 
+const dpkgQuery = args => new Promise((ok, bad) => execFile('dpkg-query', args, { timeout: 10000 }, (e, out) => e ? bad(e) : ok(out)));
+/** The version of a running program, or '' if nothing says it or the file was replaced after the program started. */
+export async function packageVersion(p, { root = '/', dpkg = dpkgQuery } = {}) {
+  if (!p.path || p.path.endsWith(' (deleted)')) return '';
+  const snap = /^\/snap\/([^/]+)\/([^/]+)\//.exec(p.path);
+  if (snap) return /^version:\s*['"]?([^'"\s]+)/m.exec(await text(path.join(root, 'snap', snap[1], snap[2], 'meta/snap.yaml')))?.[1] ?? '';
+  if (p.path.startsWith('/app/')) { const c = /^app-commit=(\w{8})/m.exec(await text(path.join(root, 'proc', String(p.pid), 'root/.flatpak-info'))); return c ? 'build ' + c[1] : ''; }
+  if (!/^\/(usr\/(?!local\/)|bin\/|sbin\/|lib\/|opt\/)/.test(p.path)) return '';
+  for (const f of new Set([p.path, p.path.replace(/^\/usr(?=\/(bin|sbin|lib)\/)/, '')])) // older packages still list /bin
+    try { return (await dpkg(['-W', '-f=${Version}', (await dpkg(['-S', f])).split(/[:,]/)[0]])).trim().replace(/^\d+:/, ''); } catch { /* no package owns it under this name */ }
+  return '';
+}
+
 export class LinuxCollector {
+  versions = new Map();
+  /** Asks the package manager once for each file, and again when the file has changed. */
+  async version(p) {
+    const at = await fsp.stat(p.path).then(s => s.ctimeMs, () => 0), k = p.path + '|' + at + (p.path?.startsWith('/app/') ? '|' + p.pid : '');
+    if (!this.versions.has(k)) { if (this.versions.size > 500) this.versions.clear(); this.versions.set(k, await packageVersion(p)); }
+    return this.versions.get(k);
+  }
   platform = 'linux';
   async start() {}
   stop() {}

@@ -13,7 +13,7 @@ namespace WhoAteMyRAM
     public sealed class View
     {
         public Sample Now; public List<Group> Groups; public List<Finding> Findings; public Moment[] Ground; public Dictionary<string, string> Labels;
-        public double Cpu; public double[] Cores; public Series CpuLine, CommitLine, KernelLine; public List<Tag> Tags; public List<Zombie> Zombies;
+        public double Cpu; public double[] Cores; public Series CpuLine, CommitLine, KernelLine; public List<Tag> Tags; public List<Zombie> Zombies; public List<Upgrade> Changes; public int Programs; public string Since; // the last three belong to Update Watch
         public Group Group(string key) { foreach (Group g in Groups) if (g.Key == key) return g; return null; }
         public int Serious { get { int n = 0; foreach (Finding f in Findings) if (f.Severity < 2) n++; return n; } }
     }
@@ -22,6 +22,7 @@ namespace WhoAteMyRAM
     {
         public const int Critical = 0, Warning = 1, Note = 2;
         const long MB = Fmt.MB, GB = Fmt.GB;
+        public volatile List<Upgrade> Changes = new List<Upgrade>(); // what updates did, see Updates
         public readonly object Sync = new object(); // held while histories change
         readonly string file;
         Sample last; double cpu, interrupt; double[] cores = new double[0];
@@ -107,7 +108,7 @@ namespace WhoAteMyRAM
                 foreach (Group g in all) if (g.Procs.Count > 1) g.Procs.Sort(delegate(Proc a, Proc b) { return b.PrivWs.CompareTo(a.PrivWs); });
                 Layer(all);
                 return new View { Now = last, Groups = all, Findings = Findings(), Ground = ground.ToArray(), Labels = new Dictionary<string, string>(labels), Cpu = cpu, Cores = cores,
-                    CpuLine = cpuLine.Copy(), CommitLine = commitLine.Copy(), KernelLine = kernelLine.Copy(), Tags = tags, Zombies = zombies };
+                    CpuLine = cpuLine.Copy(), CommitLine = commitLine.Copy(), KernelLine = kernelLine.Copy(), Tags = tags, Zombies = zombies, Changes = Changes };
             }
         }
 
@@ -168,6 +169,14 @@ namespace WhoAteMyRAM
                     "Keep one and end the others.", roots.Skip(1).Sum(delegate(Proc p) { return p.Private; }), roots[roots.Count - 1]);
             }
 
+            foreach (Upgrade i in Changes)
+            {
+                Upgrade c = i; if (!c.Heavier) continue; Proc p = s.Procs.Where(delegate(Proc x) { return x.Key == c.Key; }).OrderByDescending(delegate(Proc x) { return x.Private; }).FirstOrDefault();
+                add("update", c.Sure ? Warning : Note, c.Label + (c.Sure ? " is " : " may be ") + c.Percent + "% heavier since version " + c.To, new string[] {
+                    "Typically held " + Fmt.Size(c.Before) + " over " + c.DaysBefore + " days before, and " + Fmt.Size(c.After) + " over " + c.DaysAfter + " days since", "Version " + c.To + " was first seen on " + c.Date + ", after " + c.From + (c.Now != c.To ? ". It is now at " + c.Now : ""),
+                    c.Agree == 1 ? "Even its lightest day since was above its heaviest day before" : "Nearly every day since was above the days before", c.OtherWork },
+                    c.Sure ? "A restart does not help if the update is the cause. Look for a newer version, or send these numbers to its developer." : "Use it as usual. More days of use will show whether the update is the cause.", c.After - c.Before, p); all[all.Count - 1].Id = "update:" + c.Key + ":" + c.To;
+            }
             long pool = s.Nonpaged + s.Paged; double share = (double)pool / s.Total;
             Func<Tag, string> line = delegate(Tag g) { return Fmt.Size(g.Bytes) + " under tag \"" + g.Name.Trim() + "\"" + (g.Owner != null ? ": " + g.Owner : "") + (g.Drivers.Length > 0 ? " (" + string.Join(", ", g.Drivers.Take(3).ToArray()) + ")" : ""); };
             if (share > .07) add("kernel-pool", share > .15 ? Critical : share > .1 ? Warning : Note, "The kernel and drivers hold " + Fmt.Size(pool),

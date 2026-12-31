@@ -32,6 +32,7 @@ namespace WhoAteMyRAM
                 case 5: return r == null ? "Where disk space piles up" : "The usual places hold " + Fmt.Size(r.Places.Sum(p => p.Bytes));
                 case 7: { List<Svc> l = app.Services; return l == null ? "Reading services\u2026" : l.Count(i => i.Running) + " of " + l.Count + " services are running"; }
                 case 8: { Advice a = app.Advice; int n = SafeCount; return a == null ? "Looking for unused things\u2026" : n > 0 ? Fmt.Plural(n, "thing") + " can be stopped safely" : a.Tips.Count > 0 ? "Nothing useless is running" : "Nothing to stop"; }
+                case 9: { List<Upgrade> l = v.Changes.Where(c => c.Heavier).ToList(), sure = l.Where(c => c.Sure).ToList(); return sure.Count == 1 ? sure[0].Label + " got heavier with an update" : sure.Count > 1 ? sure.Count + " programs got heavier with an update" : l.Count == 1 ? l[0].Label + " may have got heavier with an update" : l.Count > 1 ? l.Count + " programs may have got heavier with an update" : v.Changes.Any(c => c.Effect != Effect.Learning) ? "No update made a program heavier" : "Watching for updates"; }
                 default: return "Settings";
             }
         }
@@ -47,6 +48,7 @@ namespace WhoAteMyRAM
                 case 5: return r == null ? need : "WhoAteMyRAM only measures and never deletes. \u201CAt least\u201D means some folders could not be read, or time ran out.";
                 case 7: return "Point at a service to see what it does. Windows asks for your permission before each change.";
                 case 8: return "You decide what is turned off. Nothing is deleted, and you can undo it here.";
+                case 9: return "Update Watch compares what each program holds before and after an update. The record stays on this computer.";
                 default: return "";
             }
         }
@@ -279,6 +281,32 @@ namespace WhoAteMyRAM
             }
             y += S(12); Button("Save report", x, y, Save); return y + S(36);
         }
+        // ---- update watch
+        int UpdateWatch(int x, int y, int w)
+        {
+            List<Upgrade> known = v.Changes.Where(c => c.Effect != Effect.Learning).ToList(), young = v.Changes.Where(c => c.Effect == Effect.Learning).ToList(); bool chart = w > S(860);
+            if (known.Count > 0)
+            {
+                Func<Upgrade, string> why = c => c.Effect == Effect.Same ? "Too small or too mixed" : c.Sure ? "A clear step" : c.OtherWork != null ? "Can be different work" : c.DaysBefore < Updates.Certain || c.DaysAfter < Updates.Certain ? "More days will tell" : "Some days differ";
+                y = Grid(chart ? new string[] { "Program", "One bar for each day", "#Before", "#Since", "Result" } : new string[] { "Program", "#Before", "#Since", "Result" }, chart ? new int[] { 0, 250, 110, 110, 190 } : new int[] { 0, 95, 95, 170 },
+                    known.Select(c => { List<string> r = new List<string> { c.Label + "\n" + c.From + " to " + c.To + ", " + c.Date, null, Fmt.Size(c.Before) + "\n" + c.DaysBefore + " days", Fmt.Size(c.After) + "\n" + c.DaysAfter + " days", c.Verdict + "\n" + why(c) }; if (!chart) r.RemoveAt(1); return r.ToArray(); }), x, y, w, (row, col, z) => Days(known[row], z)) + S(30);
+            }
+            if (young.Count > 0)
+            {
+                Text("Still learning", head, Look.Ink, x, y, w, S(26)); y += S(32);
+                y = Grid(new string[] { "Program", "#Days before", "#Days since", "What is missing" }, new int[] { 0, 120, 120, 250 }, young.Select(c => new string[] { c.Label + "\n" + c.From + " to " + c.To + ", " + c.Date, c.DaysBefore.ToString(), c.DaysAfter.ToString(), c.DaysBefore < Updates.Maybe ? "Too few days before this update" : Fmt.Plural(Updates.Maybe - c.DaysAfter, "more day") + " of use" }), x, y, w) + S(30);
+            }
+            if (v.Changes.Count == 0) y = Para(v.Programs == 0 ? "The first programs are noted once they have been open for ten minutes." : "Watching " + Fmt.Plural(v.Programs, "program") + " since " + DateTime.ParseExact(v.Since, Updates.Form, null).ToString("d MMMM", System.Globalization.CultureInfo.InvariantCulture) + ". When one of them is updated, it appears here.", body, Look.Ink, x, y, Math.Min(w, S(760)), 24);
+            Text("How sure is it?", head, Look.Ink, x, y, w, S(26)); y += S(32); int tw = Math.Min(w, S(760));
+            y = Para("A first answer needs 4 days of use before the update and 4 after it, and says \u201Cmaybe\u201D. A firm answer needs 7 and 7, nearly every day on the same side, and about as many processes as before.", body, Look.Ink2, x, y, tw, 8);
+            return Para("Only days on which WhoAteMyRAM is running are noted, and a day counts after half an hour of use. Steps under 50 MB or 15% are left out, and so is growth that began before the update. Memory means everything the program has reserved, so other programs do not change the result.", body, Look.Ink2, x, y, tw, 8);
+        }
+        /// One bar for each day: grey before the update, blue since.
+        void Days(Upgrade c, Rectangle z)
+        {
+            int n = c.Bars.Length, step = Math.Min(S(9), z.Width / Math.Max(1, n)), h = z.Height - S(16); double max = c.Bars.Max();
+            for (int i = 0; i < n; i++) { int b = Math.Max(S(2), (int)(h * c.Bars[i] / max)), bx = z.X + i * step + (i >= c.Split ? S(6) : 0); Box(i < c.Split ? Theme.Mix(Look.Page, Look.Ink2, .55) : Look.Blue, bx, z.Y + S(8) + h - b, step - S(2), b); Add(new Rectangle(bx, z.Y, step, z.Height), null, (i < c.Split ? "Before the update: " : "Since the update: ") + Fmt.Size(c.Bars[i])); }
+        }
         static string Downloads(string name) { string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); if (!Directory.Exists(f)) f = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments); return Path.Combine(f, name); }
         void Share()
         {
@@ -318,7 +346,7 @@ namespace WhoAteMyRAM
                 if (InView(y, h)) for (int c = 0; c < r.Length; c++)
                 {
                     Rectangle z = new Rectangle(cx + S(8), y, cw[c] - S(16), h); cx += cw[c]; if (r[c] == null) { if (custom != null) custom(row, c, z); continue; } string[] l = r[c].Split('\n'); bool num = heads[c].StartsWith("#");
-                    Text(l[0], body, Look.Ink, z.X, y + (l.Length > 1 || h > S(40) ? S(6) : 0), z.Width, l.Length > 1 || h > S(40) ? S(22) : h, num); if (l.Length > 1) Text(l[1], small, Look.Ink2, z.X, y + S(27), z.Width, S(18)); if (!num && (Wide(l[0], body) > z.Width || l.Length > 1 && Wide(l[1], small) > z.Width)) Add(z, null, r[c]);
+                    Text(l[0], body, Look.Ink, z.X, y + (l.Length > 1 || h > S(40) ? S(6) : 0), z.Width, l.Length > 1 || h > S(40) ? S(22) : h, num); if (l.Length > 1) Text(l[1], small, Look.Ink2, z.X, y + S(27), z.Width, S(18), num); if (!num && (Wide(l[0], body) > z.Width || l.Length > 1 && Wide(l[1], small) > z.Width)) Add(z, null, r[c]);
                 }
                 y += h; Box(Look.Line, x, y - 1, w, 1); row++;
             }

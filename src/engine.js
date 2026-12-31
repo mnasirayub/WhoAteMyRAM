@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Series, analyse } from './trend.js';
 import { owner, runtimeOf, stem, projectDir } from './owner.js';
+import { heavier, sure, unlike } from './updates.js';
 
 const MB = 2 ** 20, GB = 2 ** 30, CORE = 1e7; // CPU counters tick 1e7 times per core-second
 const STEP = 5, CAP = 240, WARMUP = 60;
@@ -19,6 +20,7 @@ const leaking = r => r?.verdict === 'suspected' || r?.verdict === 'likely';
 
 export const size = b => b >= GB ? (b / GB).toFixed(1) + ' GB' : b >= MB ? Math.round(b / MB) + ' MB' : Math.round(b / 1024) + ' KB';
 export const span = s => s >= 172800 ? Math.round(s / 86400) + ' days' : s >= 5400 ? (s / 3600).toFixed(1) + ' hours' : s >= 90 ? Math.round(s / 60) + ' minutes' : Math.round(s) === 1 ? '1 second' : Math.round(s) + ' seconds';
+const date = d => new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 const own = p => owner(p).key === 'app:self'; // detached and quiet on purpose
 const id = p => p.pid + ':' + p.start;
 
@@ -29,6 +31,7 @@ export class Engine {
     this.sys = Object.fromEntries(['cpu', 'used', 'commit', 'nonpaged', 'paged'].map(k => [k, new Series(600, 2)]));
     this.ground = new Series(180, 2); this.names = {}; // what filled RAM over time
     this.tagSeries = new Map();
+    this.changes = []; // what updates did, see updates.js
     this.tags = []; this.zombies = []; this.last = null; this.cpu = 0; this.cores = []; this.interrupt = 0;
     this.load();
   }
@@ -223,6 +226,16 @@ export class Engine {
         const extra = roots.slice(1).reduce((a, p) => a + p.private, 0);
         add('duplicate', 'warning', `${owner(ps[0]).label} is running ${roots.length} times`, [`Same command: ${ps[0].cmd.slice(0, 160)}`, `Folder: ${projectDir(ps[0]) || 'unknown'}`, `PIDs ${roots.map(p => p.pid).join(', ')}`], 'Keep one and end the others.', extra, roots.at(-1));
       }
+    }
+
+    for (const c of this.changes) if (heavier(c)) {
+      const p = s.procs.filter(p => owner(p).key === c.key).sort((a, b) => b.private - a.private)[0];
+      add('update', sure(c) ? 'warning' : 'info', `${c.label} ${sure(c) ? 'is' : 'may be'} ${c.percent}% heavier since version ${c.to}`, [
+        `Typically held ${size(c.before)} over ${c.daysBefore} days before, and ${size(c.after)} over ${c.daysAfter} days since`,
+        `Version ${c.to} was first seen on ${date(c.day)}, after ${c.from}` + (c.now !== c.to ? `. It is now at ${c.now}` : ''),
+        c.agree === 1 ? 'Even its lightest day since was above its heaviest day before' : 'Nearly every day since was above the days before',
+        unlike(c.procsBefore, c.procsAfter) ? `It ran ${c.procsBefore} process${c.procsBefore === 1 ? '' : 'es'} before and ${c.procsAfter} since, so part of this can be different work` : ''].filter(Boolean),
+        sure(c) ? 'A restart does not help if the update is the cause. Look for a newer version, or send these numbers to its developer.' : 'Use it as usual. More days of use will show whether the update is the cause.', c.after - c.before, p);
     }
 
     const pool = s.sys.nonpaged + s.sys.paged, share = pool / total;
