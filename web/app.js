@@ -18,7 +18,7 @@ function h(tag, props, ...kids) {
   return e;
 }
 async function call(path, body) {
-  const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const r = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined).catch(() => { throw new Error('WhoAteMyRAM’s engine has stopped. Close this window and open WhoAteMyRAM again.'); });
   const d = await r.json();
   if (!r.ok) throw new Error(d.error);
   return d;
@@ -85,7 +85,7 @@ function overview() {
   const worst = live.findings.find(f => f.severity !== 'info');
   return [
     h('h1', null, `${size(used)} of ${size(s.total)} RAM is taken`),
-    h('p', { class: 'lead' }, `${a.label} holds the most with ${size(a.privWs)}, then ${b.label} with ${size(b.privWs)}.`),
+    h('p', { class: 'lead' }, a ? `${a.label} holds the most with ${size(a.privWs)}${b ? `, then ${b.label} with ${size(b.privWs)}` : ''}.` : ''),
     h('section', null, ground(s), footnote(s)),
     h('div', { class: 'cols' },
       h('section', null, h('h2', null, 'Largest programs'), h('p', { class: 'dim small' }, 'Reserved is everything a program has asked for. Part of it can be compressed or in the page file, so it can be more than what is in RAM.'), top()),
@@ -317,7 +317,7 @@ async function poll() {
     live = l; past = st; hist = hs; deep = dp;
     fail(l.error && 'Reading the system failed: ' + l.error);
     if (!pressed && !$('#confirm').open && !(getSelection()?.toString())) draw();
-  } catch (e) { fail(e instanceof TypeError ? 'WhoAteMyRAM’s engine has stopped. Close this window and open WhoAteMyRAM again.' : e.message); }
+  } catch (e) { fail(e.message); }
 }
 $('#scan').addEventListener('click', async e => {
   const b = e.currentTarget; b.disabled = true; b.textContent = 'Scanning…'; scanning = Date.now(); $('#scanned').textContent = 'Takes up to 20 seconds'; draw();
