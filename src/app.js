@@ -62,9 +62,9 @@ export class App {
   }
   safe() { return this.advisor.tips.filter(t => t.safe).length; }
   /** The numbers for the tray menu. */
-  brief() {
+  brief(findings = this.engine.findings()) {
     const l = this.engine.live(), s = l.sys, top = l.groups?.filter(g => !g.procs.every(p => p.system || p.pid === process.pid)).sort((a, b) => b.privWs - a.privWs)[0];
-    return { total: s.total, available: s.available, cpu: l.cpu, eater: top && top.privWs >= s.total / 10 ? { label: top.label, bytes: top.privWs } : null, safe: this.safe(), serious: this.engine.findings().filter(f => f.severity !== 'info').length };
+    return { total: s.total, available: s.available, cpu: l.cpu, eater: top && top.privWs >= s.total / 10 ? { label: top.label, bytes: top.privWs } : null, safe: this.safe(), serious: findings.filter(f => f.severity !== 'info').length };
   }
   run() {
     const loop = async () => {

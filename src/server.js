@@ -54,7 +54,7 @@ export function createServer(app, { secret }) {
     const key = url.searchParams.get('k');
     if (key && url.pathname === '/') {
       if (!keys.delete(key)) return send(401, 'This link was already used. Open WhoAteMyRAM again from the menu.');
-      return send(303, '', { location: url.searchParams.get('go') === 'optimize' ? '/#optimize' : '/', 'set-cookie': `whoatemyram=${session}; HttpOnly; SameSite=Strict; Path=/` });
+      return send(303, '', { location: /^[A-Za-z]{1,20}$/.test(url.searchParams.get('go') ?? '') ? '/#' + url.searchParams.get('go') : '/', 'set-cookie': `whoatemyram=${session}; HttpOnly; SameSite=Strict; Path=/` });
     }
     const cookie = /(?:^|;\s*)whoatemyram=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
     if (!same(cookie, session)) return url.pathname.startsWith('/api/') ? json(401, { error: 'Session ended. Open WhoAteMyRAM again.' }) : send(401, 'Open WhoAteMyRAM from the menu.');

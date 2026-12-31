@@ -21,9 +21,11 @@ export class Tray {
     let rest = '';
     p.stdout.on('data', d => {
       const l = (rest + d).split('\n'); rest = l.pop();
-      for (const c of l.map(c => c.trim())) if (c === 'ready') this.alive = true; else if (c === 'hidden') this.alive = false; else if (['open', 'optimize', 'quit'].includes(c)) this.on(c);
+      for (const c of l.map(c => c.trim())) if (c === 'ready') this.alive = true; else if (c === 'hidden') this.alive = false; else if (['open', 'optimize', 'quit'].includes(c)) this.on(c); else if (/^go [A-Z][a-z]+$/.test(c)) this.on(c.slice(3)); // the button of a notification names its page
     });
   }
   update(m) { const t = JSON.stringify(m); if (this.p && t !== this.sent) this.p.stdin.write((this.sent = t) + '\n'); }
+  /** Shows a notification. False if there is no helper to do it. */
+  notify(n) { if (!this.p) return false; this.p.stdin.write(JSON.stringify({ notice: n }) + '\n'); return true; }
   stop() { this.p?.stdin.end(); this.p?.kill(); }
 }

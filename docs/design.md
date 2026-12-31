@@ -35,7 +35,7 @@ Windows, in `windows/`:
 - `Services.cs`: lists services; stops or starts one through a short-lived elevated PowerShell. Names are checked against an allow list before they reach its command line, and it uses .NET only, so no module from a user folder is loaded with administrator rights
 - `Ui.cs`, `Pages.cs`: one control that draws everything, and only when something changed
 
-Ubuntu, in `src/` and `web/`: the same parts in JavaScript, reading /proc, with a loopback HTTP server (one-use launch key, strict cookie, Host and Origin checks) and the interface in a browser window. `tray.py` shows the icon with GTK and talks to the engine over its input and output. If no icon can be shown, closing the window ends the engine, unless the user chose otherwise.
+Ubuntu, in `src/` and `web/`: the same parts in JavaScript, reading /proc, with a loopback HTTP server (one-use launch key, strict cookie, Host and Origin checks) and the interface in a browser window. `notice.js` decides what is worth a notification; the desktop itself shows it, because on Wayland a program cannot place a window of its own in the corner. `tray.py` shows the icon with GTK, passes notifications on, and talks to the engine over its input and output. If no icon can be shown, closing the window ends the engine, unless the user chose otherwise.
 
 ## Leak verdict
 Split a series into 8 windows and take each window's *minimum*. Garbage collection makes totals saw-tooth, but a leak raises the floor.

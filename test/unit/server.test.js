@@ -26,6 +26,10 @@ test('a launch key opens a strict, script-proof session', async () => {
   const cookie = r.headers['set-cookie'][0].split(';')[0];
   assert.equal((await req('/api/live', { headers: { cookie } })).status, 200);
 });
+test('a window can open on a page, but only by a plain name', async () => {
+  const to = async go => (await req(`/?k=${srv.launchKey()}&go=${encodeURIComponent(go)}`)).headers.location;
+  assert.equal(await to('Findings'), '/#Findings'); assert.equal(await to('optimize'), '/#optimize'); assert.equal(await to('//evil.test'), '/'); assert.equal((await req(`/?k=${srv.launchKey()}`)).headers.location, '/');
+});
 test('a launch key works once', async () => {
   const k = srv.launchKey();
   await req(`/?k=${k}`);

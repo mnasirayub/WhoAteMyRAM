@@ -353,3 +353,4 @@ new EventSource('/api/stream'); // tells the engine that this window is open
 call('settings').then(p => (prefs = p));
 (async function loop() { if (!document.hidden || !live) await poll(); setTimeout(loop, live?.ready ? 2000 : 400); })();
 if (location.hash === '#optimize') { history.replaceState(null, '', '/'); tab = 'Optimize'; look().then(askOptimize); }
+else if (Object.hasOwn(TABS, location.hash.slice(1))) { tab = location.hash.slice(1); history.replaceState(null, '', '/'); if (tab === 'Optimize') look(); } // opened from a notification

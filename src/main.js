@@ -9,6 +9,7 @@ import { App } from './app.js';
 import { createServer } from './server.js';
 import { LinuxCollector } from './linux.js';
 import { Tray, menu } from './tray.js';
+import { Teller } from './notice.js';
 import * as platform from './platform.js';
 import { wake, stateFile } from './wake.js';
 
@@ -25,14 +26,19 @@ async function engine() {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(stateFile(dir), JSON.stringify({ port: server.port, secret, pid: process.pid }), { mode: 0o600 });
 
-  const tray = new Tray(c => c === 'quit' ? app.quit() : app.openWindow(c === 'optimize' ? c : ''));
+  const tray = new Tray(c => c === 'quit' ? app.quit() : app.openWindow(c === 'open' ? '' : c));
   const quit = () => { tray.stop(); app.close(); server.stop(); fs.rmSync(stateFile(dir), { force: true }); process.exit(0); };
   app.quit = () => setTimeout(quit, 100);
   process.on('SIGINT', quit).on('SIGTERM', quit);
   if (has('--print-url')) console.log(link()); // for tests: no window, runs until stopped
   else {
     setInterval(() => { if (idle.done(Date.now(), server.viewers(), app.prefs.background && (tray.alive || app.chosen))) quit(); }, 2000); // without an icon nobody would know that it still runs
-    tray.start(); app.onTick = () => tray.update(menu(app.brief()));
+    tray.start(); const teller = new Teller(dir);
+    app.onTick = () => {
+      const findings = app.findings(), brief = app.brief(findings); tray.update(menu(brief)); if (!tray.p) return;
+      const n = teller.next({ viewers: server.viewers(), stays: app.prefs.background && tray.alive, findings, brief, changes: app.watched().changes, tips: app.advisor.tips });
+      if (n) tray.notify({ ...n, image: teller.picture(n) });
+    };
     if (!has('--hidden')) app.openWindow();
   }
   app.run();
