@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhoAteMyRAM</title>
+<link rel="icon" href="/icon.svg"><link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="/icon.svg" alt="" width="28" height="28">WhoAteMyRAM</div>
+  <nav role="tablist" aria-label="Views" aria-orientation="vertical"></nav>
+  <div class="foot">
+    <div id="meters"></div>
+    <button id="scan" class="main">Deep scan</button>
+    <p id="scanned" class="dim small">Reads drivers, startup and disk</p>
+  </div>
+</header>
+<div id="page">
+  <p id="alert" role="alert" hidden></p>
+  <main id="view" tabindex="-1"><p class="empty">Reading memory…</p></main>
+</div>
+<aside id="drawer" aria-label="Process details" hidden></aside>
+<dialog id="confirm"></dialog>
+<div id="tip" role="tooltip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

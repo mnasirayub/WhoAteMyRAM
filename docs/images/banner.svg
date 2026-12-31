@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" role="img" aria-labelledby="t d">
+<title id="t">WhoAteMyRAM</title><desc id="d">Your RAM is full. Find out who ate it. Next to it, memory as layers: one of them keeps growing.</desc>
+<style>
+  text { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; fill: #e7ecf3 }
+  .leak { transform-origin: 0 262px; animation: grow 7s ease-in-out infinite }
+  .above { animation: lift 7s ease-in-out infinite }
+  .tag { animation: tag 7s ease-in-out infinite }
+  @keyframes grow { 0%, 8% { transform: scaleY(.28) } 70%, 90% { transform: scaleY(1) } 100% { transform: scaleY(.28) } }
+  @keyframes lift { 0%, 8% { transform: translateY(72px) } 70%, 90% { transform: translateY(0) } 100% { transform: translateY(72px) } }
+  @keyframes tag { 0%, 58% { opacity: 0 } 70%, 90% { opacity: 1 } 100% { opacity: 0 } }
+  @media (prefers-reduced-motion: reduce) { .leak, .above, .tag { animation: none } }
+</style>
+<defs><clipPath id="c"><rect x="760" y="40" width="360" height="260" rx="10"/></clipPath></defs>
+<rect width="1200" height="340" rx="18" fill="#18202c"/>
+<g transform="translate(72 66)">
+  <rect width="64" height="64" rx="14" fill="#2b7fd1"/><path fill="#fff" d="M16 16h32v32H16zM22 9h4v5h-4zM30 9h4v5h-4zM38 9h4v5h-4zM22 50h4v5h-4zM30 50h4v5h-4zM38 50h4v5h-4zM9 22h5v4H9zM9 30h5v4H9zM9 38h5v4H9zM50 22h5v4h-5zM50 30h5v4h-5zM50 38h5v4h-5z"/>
+  <g fill="#2b7fd1"><circle cx="48" cy="15" r="10"/><circle cx="38" cy="11.5" r="6"/><circle cx="52" cy="26" r="6"/></g>
+</g>
+<text x="154" y="110" font-size="34" font-weight="600">WhoAteMyRAM</text>
+<text x="70" y="204" font-size="50" font-weight="600">Your RAM is full.</text>
+<text x="70" y="264" font-size="50" font-weight="600">Find out who ate it.</text>
+<g clip-path="url(#c)">
+  <rect x="760" y="40" width="360" height="260" fill="#263142"/>
+  <g class="above">
+    <rect x="760" y="70" width="360" height="200" fill="#4d5b6e"/>
+    <rect x="760" y="104" width="360" height="170" fill="#226bb4"/><rect x="760" y="122" width="360" height="150" fill="#2b7fd1"/><rect x="760" y="142" width="360" height="130" fill="#226bb4"/>
+    <path d="M760 104h360" stroke="#e7ecf3" stroke-width="3"/><path d="M760 122h360M760 142h360" stroke="#18202c" stroke-width="2"/>
+  </g>
+  <rect class="leak" x="760" y="162" width="360" height="100" fill="#f2b23a"/>
+  <rect x="760" y="262" width="360" height="22" fill="#c47a12"/><rect x="760" y="284" width="360" height="16" fill="#9a5fb3"/>
+  <path d="M760 262h360M760 284h360" stroke="#18202c" stroke-width="2"/>
+  <text class="tag" x="784" y="222" font-size="22" font-weight="600" style="fill:#17212e">It was this one.</text>
+</g>
+</svg>

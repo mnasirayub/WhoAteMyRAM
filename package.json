@@ -1,0 +1,20 @@
+{
+  "name": "whoatemyram",
+  "version": "3.1.0",
+  "description": "Shows exactly where RAM, CPU and disk go, and proves which programs are leaking",
+  "type": "module",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/mnasirayub/WhoAteMyRAM",
+  "repository": { "type": "git", "url": "git+https://github.com/mnasirayub/WhoAteMyRAM.git" },
+  "engines": { "node": ">=18.17" },
+  "bin": { "whoatemyram": "src/main.js" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test --test-timeout=20000 test/unit/*.test.js",
+    "test:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File test/windows/run.ps1 unit",
+    "test:windows:live": "powershell -NoProfile -ExecutionPolicy Bypass -File test/windows/run.ps1 live",
+    "build:deb": "node scripts/build-deb.js",
+    "build:exe": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-setup.ps1"
+  }
+}
