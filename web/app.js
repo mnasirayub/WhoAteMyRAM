@@ -1,4 +1,5 @@
 import { layers, spread } from '/layers.js';
+import { ICONS } from '/icons.js';
 const $ = s => document.querySelector(s), MB = 2 ** 20, GB = 2 ** 30;
 const size = b => b >= GB ? (b / GB).toFixed(1) + '\u00a0GB' : b >= 10 * MB ? Math.round(b / MB) + '\u00a0MB' : b >= MB / 10 ? (b / MB).toFixed(1) + '\u00a0MB' : Math.round(b / 1024) + '\u00a0KB';
 const pct = v => (v >= 10 || v === 0 ? Math.round(v) : v.toFixed(1)) + '%', num = n => Math.round(n).toLocaleString('en');
@@ -34,10 +35,9 @@ let live = null, hist = null, deep = null, prefs = null, tab = 'Overview', past 
 let advice = null, flipped = new Set(), working = false;
 const TABS = { Overview: overview, Optimize: optimize, Programs: programs, Findings: findings, Kernel: kernel, Startup: startup, Storage: storage, Settings: settings };
 
-const ICON = { Optimize: 'M10.5 2 4 10h4l-1 6 6.5-8h-4z', Overview: 'M2 5q3.5-3 7 0t7 0M2 9.5q3.5-3 7 0t7 0M2 14q3.5-3 7 0t7 0', Programs: 'M2.5 2.5h5v5h-5zM10.5 2.5h5v5h-5zM2.5 10.5h5v5h-5zM10.5 10.5h5v5h-5z', Findings: 'M9 2.5 16 15H2zM9 7.5v3.5M9 13h.01',
-  Kernel: 'M5 5h8v8H5zM7 2v3M11 2v3M7 13v3M11 13v3M2 7h3M2 11h3M13 7h3M13 11h3', Startup: 'M9 2v7M5 4.5a6 6 0 1 0 8 0', Storage: 'M3 4.5q6-3.5 12 0v9q-6 3.5-12 0zM3 4.5q6 3.5 12 0M3 9q6 3.5 12 0', Settings: 'M2 5h8M14 5h2M10 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M2 13h2M8 13h8M4 13a2 2 0 1 0 4 0 2 2 0 1 0-4 0' };
+const pic = name => h('svg', { class: 'ic', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, h('path', { d: ICONS[name] }));
 
-$('nav').append(...Object.keys(TABS).map(t => h('button', { role: 'tab', 'data-t': t, 'aria-selected': 'false', onclick: () => go(t) }, h('svg', { viewBox: '0 0 18 18', 'aria-hidden': 'true' }, h('path', { d: ICON[t] })), t, t === 'Findings' || t === 'Optimize' ? h('span', { class: 'n', hidden: true }) : '')));
+$('nav').append(...Object.keys(TABS).map(t => h('button', { role: 'tab', 'data-t': t, 'aria-selected': 'false', onclick: () => go(t) }, pic(t), t, t === 'Findings' || t === 'Optimize' ? h('span', { class: 'n', hidden: true }) : '')));
 
 function draw() {
   if (!live?.ready) return;
@@ -210,7 +210,7 @@ function programs() {
         const many = g.procs.length > 1, isOpen = open.has(g.key) || (q && g.procs.some(hit) && many);
         const act = () => { if (!many) return details(g.procs[0]); open.has(g.key) ? open.delete(g.key) : open.add(g.key); draw(); };
         return [h('tr', { class: 'click', 'data-g': g.key, onclick: act },
-          h('td', null, h('button', { class: 'link', 'aria-expanded': many ? String(!!isOpen) : undefined }, many ? (isOpen ? '▾ ' : '▸ ') : '', g.label), many ? h('span', { class: 'dim' }, ` ${g.procs.length}`) : '', g.dir ? h('div', { class: 'dim small' }, g.dir) : ''),
+          h('td', null, h('button', { class: 'link', 'aria-expanded': many ? String(!!isOpen) : undefined }, many ? pic(isOpen ? 'Down' : 'Right') : '', g.label), many ? h('span', { class: 'dim' }, ` ${g.procs.length}`) : '', g.dir ? h('div', { class: 'dim small' }, g.dir) : ''),
           COLS.slice(1).map(([k]) => h('td', { class: 'num' }, val(g, k))), h('td', null, spark(g.spark)), h('td', null, verdict(g.verdict))),
         isOpen && many ? g.procs.map(p => h('tr', { class: 'click sub', onclick: () => details(p) }, h('td', null, h('button', { class: 'link' }, `${p.name} ${p.pid}`), p.task ? h('div', { class: 'small' }, p.task) : ''), COLS.slice(1).map(([k]) => h('td', { class: 'num' }, val(p, k))), h('td'), h('td', null, verdict(p.verdict)))) : ''];
       })))) : h('p', { class: 'empty' }, `No program matches “${query}”.`)];

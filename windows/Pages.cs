@@ -61,7 +61,7 @@ namespace WhoAteMyRAM
                 y += S(12); Rectangle r = new Rectangle(x, y, Math.Min(w, S(380)), S(38));
                 if (draw)
                 {
-                    Round(Look.Panel, r, 6, search.Focused ? Look.Blue : Look.Line); Text("\uE721", glyph, Look.Ink2, r.X + S(11), y, S(20), S(38)); searchAt = new Rectangle(r.X + S(38), y + (S(38) - search.PreferredHeight) / 2, r.Width - S(50), search.PreferredHeight);
+                    Round(Look.Panel, r, 6, search.Focused ? Look.Blue : Look.Line); Icons.Draw(g, "Search", new Rectangle(r.X + S(10), y, S(20), S(38)), S(18), Look.Ink2); searchAt = new Rectangle(r.X + S(38), y + (S(38) - search.PreferredHeight) / 2, r.Width - S(50), search.PreferredHeight);
                     searchOn = (typeHere || search.Text != "") && confirm == null && (shown == null || r.Right < g.VisibleClipBounds.Width - DetailsWidth((int)g.VisibleClipBounds.Width)); if (!searchOn) Text(search.Text != "" ? search.Text : tab == 7 ? "Find a service, company or PID" : "Find a program, folder, command or PID", body, Look.Ink2, r.X + S(38), y, r.Width - S(50), S(38));
                     Add(r, () => { typeHere = true; Redraw(); Update(); Ui(() => search.Focus()); });
                 }
@@ -227,7 +227,7 @@ namespace WhoAteMyRAM
                 if (InView(y, h))
                 {
                     Rectangle r = new Rectangle(x, y, w, h); if (Over(r)) Box(Look.Hover, x, y, w, h); int c0 = cols[0].X, cw = cols[0].W, lw = Math.Min(Wide(i.Label, bold), cw - S(70));
-                    if (many) Text(isOpen ? "\uE70D" : "\uE76C", glyph, Look.Ink2, c0, y + S(4), S(18), S(32)); Text(i.Label, bold, Look.Ink, c0 + S(24), y + S(4), lw + 2, S(32)); if (many) Text(i.Procs.Count.ToString(), body, Look.Ink2, c0 + S(32) + lw, y + S(4), S(40), S(32));
+                    if (many) Icons.Draw(g, isOpen ? "Down" : "Right", new Rectangle(c0, y + S(4), S(18), S(32)), S(16), Look.Ink2); Text(i.Label, bold, Look.Ink, c0 + S(24), y + S(4), lw + 2, S(32)); if (many) Text(i.Procs.Count.ToString(), body, Look.Ink2, c0 + S(32) + lw, y + S(4), S(40), S(32));
                     if (!string.IsNullOrEmpty(i.Dir)) Text(i.Dir, small, Look.Ink2, c0 + S(24), y + S(29), cw - S(24), S(18));
                     Cells(cols, y, h, Look.Ink2, i.PrivWs, i.Private, i.Cpu, i.Io, i.Handles, i.Threads, i.Gpu, i.Procs[0], i.Verdict); Add(r, () => { if (!many) Inspect(i.Procs[0]); else { if (!open.Remove(i.Key)) open.Add(i.Key); Redraw(); } }); Box(Look.Line, x, y + h - 1, w, 1);
                 }
@@ -393,7 +393,7 @@ namespace WhoAteMyRAM
             }
             height[1] = y - y1 + S(20); Limit(1); Bar(1, W, top, H);
             clip = new Rectangle(x0, 0, dw, H); Box(Look.Panel, x0, 0, dw, top); Text(p.Label, head, Look.Ink, x, S(20), w - S(44), S(28)); Text(p.Name + ", PID " + p.Pid + (p.Task != "" ? ", " + p.Task : ""), body, Look.Ink2, x, S(48), w, S(22));
-            Rectangle c = new Rectangle(W - S(60), S(18), S(34), S(34)); if (Over(c)) Round(Look.Hover, c, 6); TextRenderer.DrawText(g, "\uE711", glyph, c, Look.Ink, Plain | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); Add(c, () => { Close(); Redraw(); }, "Close"); Box(Look.Line, x0, 0, 1, H); if (at[1] > 0) Box(Look.Line, x0, top, dw, 1);
+            Rectangle c = new Rectangle(W - S(60), S(18), S(34), S(34)); if (Over(c)) Round(Look.Hover, c, 6); Icons.Draw(g, "Close", c, S(20), Look.Ink); Add(c, () => { Close(); Redraw(); }, "Close"); Box(Look.Line, x0, 0, 1, H); if (at[1] > 0) Box(Look.Line, x0, top, dw, 1);
         }
         int Items(string t, string note, IEnumerable<Item> src, Func<Item, string> val, int x, int y, int w)
         {

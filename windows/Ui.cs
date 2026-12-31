@@ -53,7 +53,6 @@ namespace WhoAteMyRAM
     public sealed partial class Canvas : Control
     {
         public static readonly string[] Tabs = { "Overview", "Programs", "Findings", "Kernel", "Startup", "Storage", "Settings", "Services", "Optimize" }; static readonly int[] Order = { 0, 8, 1, 7, 2, 3, 4, 5, 6 }; // from top to bottom
-        static readonly string[] Icons = { "\uE81E", "\uE71D", "\uE7BA", "\uE950", "\uE7E8", "\uEDA2", "\uE713", "\uE9F5", "\uE945" };
         sealed class Hit { public Rectangle R; public Action Click; public string Tip, Key; public bool Row; }
         sealed class Plot { public Rectangle R; public Func<Point, string> Tip; public Func<int, int> Snap; public Func<Point, string> Key; }
 
@@ -77,14 +76,14 @@ namespace WhoAteMyRAM
         protected override void Dispose(bool d) { if (d) { glide.Dispose(); sweep.Dispose(); if (back != null) back.Dispose(); buffers.Dispose(); DropTools(); } base.Dispose(d); }
 
         // ---- tools: created once per theme and scale
-        Font body, small, bold, title, head, glyph, num, tiny; readonly Dictionary<int, SolidBrush> brushes = new Dictionary<int, SolidBrush>(); TextureBrush[] textures; Rectangle searchAt; bool searchOn;
+        Font body, small, bold, title, head, num, tiny; readonly Dictionary<int, SolidBrush> brushes = new Dictionary<int, SolidBrush>(); TextureBrush[] textures; Rectangle searchAt; bool searchOn;
         static string Family(params string[] names) { foreach (string n in names) using (Font f = new Font(n, 12)) if (f.Name.Equals(n, StringComparison.OrdinalIgnoreCase)) return n; return "Segoe UI"; }
         public int S(double x) { return (int)Math.Round(x * scale); }
         public void SetScale(float s) { scale = s; DropTools(); search.Font = new Font(Family("Segoe UI Variable Text"), 14 * s, GraphicsUnit.Pixel); Redraw(); }
         public void SetTheme(bool dark) { Look = new Theme(dark); search.BackColor = Look.Panel; search.ForeColor = Look.Ink; DropTools(); Redraw(); }
         void DropTools()
         {
-            foreach (Font f in new Font[] { body, small, bold, title, head, glyph, num, tiny }) if (f != null) f.Dispose();
+            foreach (Font f in new Font[] { body, small, bold, title, head, num, tiny }) if (f != null) f.Dispose();
             body = null; foreach (SolidBrush b in brushes.Values) b.Dispose(); brushes.Clear(); if (textures != null) foreach (TextureBrush t in textures) if (t != null) t.Dispose(); textures = null;
         }
         void Tools()
@@ -92,7 +91,7 @@ namespace WhoAteMyRAM
             if (body != null) return;
             string text = Family("Segoe UI Variable Text"), strong = Family("Segoe UI Variable Text Semibold", "Segoe UI Semibold"), big = Family("Segoe UI Variable Display Semibold", "Segoe UI Variable Display Semib", "Segoe UI Semibold");
             Func<string, double, Font> f = (n, px) => new Font(n, (float)(px * scale), GraphicsUnit.Pixel);
-            body = f(text, 14); small = f(text, 12.5); bold = f(strong, 14); title = f(big, 28); num = f(strong, 12); tiny = f(strong, 10); head = f(big, 18); glyph = f(Family("Segoe Fluent Icons", "Segoe MDL2 Assets"), 16);
+            body = f(text, 14); small = f(text, 12.5); bold = f(strong, 14); title = f(big, 28); num = f(strong, 12); tiny = f(strong, 10); head = f(big, 18);
             textures = new TextureBrush[7]; string[] marks = { "3,1,3,5 1,3,5,3 10,8,10,12 8,10,12,10", "3,3,3,3 9,9,9,9 10,2,10,2 4,10,4,10", "1,3,7,3 8,9,13,9", null, "1,5,4,2 4,2,7,5 7,11,10,8 10,8,13,11", "3,4,3,4 10,11,10,11", null };
             for (int i = 0; i < 7; i++) if (marks[i] != null)
                 using (Bitmap b = new Bitmap(S(14), S(14))) using (Graphics q = Graphics.FromImage(b)) using (Pen p = new Pen(Color.FromArgb(Look.Dark ? 80 : 105, 255, 255, 255), 1.3f * scale) { StartCap = LineCap.Round, EndCap = LineCap.Round })
@@ -197,12 +196,12 @@ namespace WhoAteMyRAM
                 int i = Order[n0];
                 Rectangle r = new Rectangle(S(12), y, w - S(24), S(36)); bool on = i == tab; int t = i;
                 if (on || Over(r)) Round(on ? Look.Page : Theme.Mix(Look.Side, Look.Ink, .06), r, 6);
-                TextRenderer.DrawText(g, Icons[i], glyph, new Rectangle(r.X, r.Y, S(36), r.Height), on ? Look.Blue : Look.Ink2, Plain | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Icons.Draw(g, Tabs[i], new Rectangle(r.X, r.Y, S(36), r.Height), S(20), on ? Look.Blue : Look.Ink2);
                 if (wide) Text(Tabs[i], on ? bold : body, on ? Look.Ink : Look.Ink2, r.X + S(40), y, S(110), r.Height);
                 int count = i == 2 && v != null ? v.Serious : i == 8 ? SafeCount : 0; if (count > 0) Badge(g, count > 99 || !wide ? tiny : num, Count(count), wide ? r.Right - S(8) : r.Right + S(2), wide ? y + r.Height / 2f : y + S(8), S(wide ? 20 : 16), i == 8 ? Look.Kind[3] : Look.Warning, i == 2 && Look.Dark ? Look.Side : Color.White);
                 Add(r, () => { if (t != tab) search.Text = ""; Go(t); }, wide ? null : Tabs[i]);
             }
-            if (!wide) { Rectangle r = new Rectangle(S(12), H - S(56), S(36), S(36)); Round(Look.Ink, r, 6); TextRenderer.DrawText(g, "\uE721", glyph, r, app.Scanning ? Look.Ink2 : Look.Page, Plain | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); Add(r, Scan, app.Scanning ? "Scanning\u2026" : "Deep scan"); return; }
+            if (!wide) { Rectangle r = new Rectangle(S(12), H - S(56), S(36), S(36)); Round(Look.Ink, r, 6); Icons.Draw(g, "Search", r, S(18), app.Scanning ? Look.Ink2 : Look.Page); Add(r, Scan, app.Scanning ? "Scanning\u2026" : "Deep scan"); return; }
             y = H - S(178); if (v != null && y > S(74 + 39 * 9)) { y = Meter("RAM", (1 - (double)v.Now.Available / v.Now.Total) * 100, m, y, w - m * 2); y = Meter("CPU", v.Cpu, m, y, w - m * 2); }
             y = H - S(82); Button(app.Scanning ? "Scanning\u2026" : "Deep scan", m, y, Scan, true, false, false, w - m * 2); ScanResult s = app.Result;
             Text(app.Scanning ? "Takes up to 20 seconds" : s != null ? "Last scan " + s.At.ToString("t") : "Drivers, startup and disk", small, Look.Ink2, m, y + S(40), w - m * 2, S(20));

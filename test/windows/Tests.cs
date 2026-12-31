@@ -23,6 +23,7 @@ public static class Tests
 
     public static int Unit()
     {
+        Test("every page has an icon that stays inside its box", () => { foreach (string t in Canvas.Tabs) Ok(Icons.Data.ContainsKey(t), t); foreach (string k in Icons.Data.Keys) { System.Drawing.RectangleF b = Icons.Shape(k).GetBounds(); Ok(b.X >= 1 && b.Y >= 1 && b.Right <= 23 && b.Bottom <= 23 && b.Width > 4, k + " " + b); } });
         Test("a steady climb is a leak after 5 minutes, likely after 30", () => { Eq(T(70, 5, i => 100 + i).Verdict, Verdict.Suspected); Eq(T(200, 10, i => 100 + i).Verdict, Verdict.Likely); Eq(T(30, 5, i => 100 + i * 2).Verdict, Verdict.Watching); });
         Test("the rate is right", () => Ok(Math.Abs(T(100, 10, i => 100 + i).PerHour / MB - 360) < 5, "rate"));
         Test("garbage collection, one jump and warm-up are not leaks", () => { Eq(T(200, 10, i => 100 + i % 20 * 10).Verdict, Verdict.Stable); Eq(T(200, 10, i => i < 100 ? 100 : 400).Verdict, Verdict.Stable); Eq(T(200, 10, i => 400 - 300 * Math.Exp(-i / 10.0)).Verdict, Verdict.Stable); });

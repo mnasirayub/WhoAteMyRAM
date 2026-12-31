@@ -56,7 +56,7 @@ namespace WhoAteMyRAM
         int Panel(int W)
         {
             int x = S(20), w = W - S(40), y = S(18); Box(Look.Page, 0, 0, W, clip.Height); Mark(x, y, S(24)); Text("WhoAteMyRAM", bold, Look.Ink, x + S(34), y, S(180), S(24));
-            Rectangle s = new Rectangle(W - S(48), y - S(4), S(32), S(32)); if (Over(s)) Round(Look.Hover, s, 6); TextRenderer.DrawText(g, "\uE713", glyph, s, Look.Ink2, Plain | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); Add(s, () => OpenMain(6, false), "Settings"); y += S(38);
+            Rectangle s = new Rectangle(W - S(48), y - S(4), S(32), S(32)); if (Over(s)) Round(Look.Hover, s, 6); Icons.Draw(g, "Settings", s, S(20), Look.Ink2); Add(s, () => OpenMain(6, false), "Settings"); y += S(38);
             if (v == null) { Text(app.Error ?? "Reading memory\u2026", body, Look.Ink2, x, y, w, S(24)); return y + S(44); }
             Group e = Answer.Eater(v.Groups, v.Now.Total); y = Para(e == null ? (v.Now.Available < v.Now.Total * .15 ? "Many programs share your RAM" : "Nobody is eating your RAM") : e.Label + " ate " + Fmt.Size(e.PrivWs) + " of your RAM", head, Look.Ink, x, y, w, 2);
             y = Para(Fmt.Size(v.Now.Available) + " of " + Fmt.Size(v.Now.Total) + " is ready for use.", small, Look.Ink2, x, y, w, 14); y = Meter("RAM", (1 - (double)v.Now.Available / v.Now.Total) * 100, x, y, w); y = Meter("CPU", v.Cpu, x, y, w) - S(2);
@@ -65,14 +65,14 @@ namespace WhoAteMyRAM
                 Group p = i; Rectangle r = new Rectangle(x - S(8), y, w + S(16), S(30)); if (Over(r)) Round(Look.Hover, r, 6); string n = Fmt.Size(p.PrivWs); Text(p.Label, body, Look.Ink, x, y, w - Wide(n, body) - S(14), S(30)); Text(n, body, Look.Ink2, x, y, w, S(30), true); Add(r, () => OpenMain(1, false), "Show it under Programs"); y += S(30);
             }
             y += S(10); Box(Look.Line, 0, y, W, 1); y += S(14); Advice a = app.Advice; int safe = SafeCount, more = a == null ? 0 : a.Tips.Count - safe + a.Unused.Count;
-            if (v.Serious > 0) y = Row("\uE7BA", Look.Warning, Fmt.Plural(v.Serious, "finding") + (v.Serious == 1 ? " needs" : " need") + " your attention", "See what is wrong and what to do.", x, y, w, () => OpenMain(2, false));
-            y = Row("\uE945", Look.Blue, a == null ? "Looking for unused things\u2026" : safe > 0 ? Fmt.Plural(safe, "thing") + " can be stopped safely" : "Nothing useless is running", a == null ? "This takes a few seconds." : more > 0 ? Fmt.Plural(more, "more suggestion") + " to look at." : "No other suggestions.", x, y, w, () => OpenMain(8, false));
+            if (v.Serious > 0) y = Row("Findings", Look.Warning, Fmt.Plural(v.Serious, "finding") + (v.Serious == 1 ? " needs" : " need") + " your attention", "See what is wrong and what to do.", x, y, w, () => OpenMain(2, false));
+            y = Row("Optimize", Look.Blue, a == null ? "Looking for unused things\u2026" : safe > 0 ? Fmt.Plural(safe, "thing") + " can be stopped safely" : "Nothing useless is running", a == null ? "This takes a few seconds." : more > 0 ? Fmt.Plural(more, "more suggestion") + " to look at." : "No other suggestions.", x, y, w, () => OpenMain(8, false));
             y += S(8); int b = (w - S(8)) / 2; Button("Open", x, y, () => OpenMain(-1, false), safe == 0, false, false, b); Button("Optimize", x + w - b, y, () => OpenMain(8, true), safe > 0, false, a == null, b, "Shows what will be stopped and asks you first."); y += S(42);
             Rectangle q = new Rectangle(x, y, w, S(28)); TextRenderer.DrawText(g, "Quit WhoAteMyRAM", small, q, Over(q) ? Look.Ink : Look.Ink2, Plain | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter); Add(q, () => Quit()); return y + S(38);
         }
         int Row(string icon, Color c, string t, string d, int x, int y, int w, Action go)
         {
-            Rectangle r = new Rectangle(x - S(8), y - S(4), w + S(16), S(46)); if (Over(r)) Round(Look.Hover, r, 6); TextRenderer.DrawText(g, icon, glyph, new Rectangle(x, y, S(22), S(38)), c, Plain | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Rectangle r = new Rectangle(x - S(8), y - S(4), w + S(16), S(46)); if (Over(r)) Round(Look.Hover, r, 6); Icons.Draw(g, icon, new Rectangle(x, y, S(22), S(38)), S(22), c);
             Text(t, bold, Look.Ink, x + S(34), y, w - S(34), S(20)); Text(d, small, Look.Ink2, x + S(34), y + S(20), w - S(34), S(18)); Add(r, go); return y + S(50);
         }
 
