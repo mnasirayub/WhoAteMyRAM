@@ -99,8 +99,8 @@ Measured on one Windows 11 computer:
 
 | | RAM | CPU, of one core |
 |---|---|---|
-| In the background | about 27 MB | under 0.1% |
-| Window open | about 46 MB | 3 to 4% |
+| In the background | about 37 MB | about 0.1% |
+| Window open | about 45 MB | 1 to 4% |
 
 </td>
 </tr>
