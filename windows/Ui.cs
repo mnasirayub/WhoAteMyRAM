@@ -157,7 +157,7 @@ namespace WhoAteMyRAM
         public void Render(Graphics q, int W, int H)
         {
             g = q; Tools(); hits.Clear(); plots.Clear(); q.PixelOffsetMode = PixelOffsetMode.None; Rectangle all = new Rectangle(0, 0, W, H); clip = all; Box(Look.Page, 0, 0, W, H);
-            if (Mini) { searchOn = false; Panel(W); Ring(); AccessibleName = "WhoAteMyRAM"; return; }
+            if (Mini) { searchOn = false; if (Note != null) NoteCard(W); else Panel(W); Ring(); AccessibleName = "WhoAteMyRAM"; return; }
             int side = W < S(860) ? S(60) : S(216), pad = S(36), x = side + pad, w = Math.Min(S(1400), W - side - pad * 2);
             searchOn = false;
             if (v == null) Text(app.Error ?? "Reading memory\u2026", body, Look.Ink2, x, S(32), w, S(24));
@@ -256,7 +256,7 @@ namespace WhoAteMyRAM
         protected override void OnMouseLeave(EventArgs e) { mouse = new Point(-1, -1); Aim(); lastTip = false; Invalidate(); }
         protected override void OnMouseDown(MouseEventArgs e)
         {
-            Focus(); mouse = e.Location; if (dirty) return; Aim(); if (e.Button != MouseButtons.Left) return;
+            if (Note == null) Focus(); mouse = e.Location; if (dirty) return; Aim(); if (e.Button != MouseButtons.Left) return;
             if (under != null && under.Key != null && under.Key.StartsWith("#bar")) { drag = under.Key[4] - '0'; dragFrom = e.Y; dragAt = at[drag]; Redraw(); } else pressed = under;
         }
         protected override void OnMouseUp(MouseEventArgs e)

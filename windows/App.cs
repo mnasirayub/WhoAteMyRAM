@@ -199,7 +199,7 @@ namespace WhoAteMyRAM
     public sealed class Shell : ApplicationContext
     {
         [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how); // the first call only obeys the launcher, which starts everything hidden
-        readonly App app; readonly Icon icon; readonly Control ui = new Control(); NotifyIcon tray; Window win; Popup pop; DateTime popClosed; string tip; readonly HashSet<string> told = new HashSet<string>(); DateTime lowAt;
+        readonly App app; readonly Icon icon; readonly Control ui = new Control(); NotifyIcon tray; Window win; Popup pop; Card card; DateTime popClosed; string tip; readonly HashSet<string> told = new HashSet<string>(); DateTime lowAt;
         public Shell(App app, Icon icon, bool hidden)
         {
             this.app = app; this.icon = icon; IntPtr h = ui.Handle; // the handle lets other threads post work here
@@ -211,7 +211,7 @@ namespace WhoAteMyRAM
         public void Open() { Open(-1, false); }
         void Open(int page, bool optimize)
         {
-            if (pop != null) pop.Close();
+            if (pop != null) pop.Close(); if (card != null) card.Close();
             if (win == null) { win = new Window(app, icon); win.FormClosed += (o, e) => { win.Dispose(); win = null; app.WantServices = false; app.Watched = pop != null; if (app.Background) Stay(); else ExitThread(); }; win.Show(); ShowWindow(win.Handle, 5); }
             if (win.WindowState == FormWindowState.Minimized) win.WindowState = FormWindowState.Normal;
             win.Activate(); app.Watched = true; app.Wake(); if (page >= 0) win.Canvas.Go(page); if (optimize) win.Canvas.AskOptimize();
@@ -221,30 +221,36 @@ namespace WhoAteMyRAM
         void Stay()
         {
             View v = app.View; if (v != null) foreach (Finding f in v.Findings) told.Add(f.Id); GC.Collect();
-            if (!app.Told) { try { app.SetTold(); } catch (Exception) { } tray.ShowBalloonTip(8000, "WhoAteMyRAM is still watching", "Click this icon to see your memory. You can turn this off in Settings.", ToolTipIcon.Info); }
+            if (!app.Told && !Notice.Quiet) { try { app.SetTold(); } catch (Exception) { } Show(Notice.Staying()); }
         }
         void Toggle()
         {
             if (pop != null) { pop.Close(); return; } if (DateTime.Now - popClosed < TimeSpan.FromMilliseconds(300)) return; // the click on the icon has just closed it
-            pop = new Popup(app, Cursor.Position); pop.Canvas.OpenMain = Open; pop.Canvas.Quit = Exit; Popup mine = pop;
+            if (card != null) card.Close(); pop = new Popup(app, Cursor.Position); pop.Canvas.OpenMain = Open; pop.Canvas.Quit = Exit; Popup mine = pop;
             pop.FormClosed += (o, e) => { popClosed = DateTime.Now; if (pop == mine) pop = null; app.Watched = win != null && win.WindowState != FormWindowState.Minimized; Post(mine.Dispose); };
             pop.Show(); ShowWindow(pop.Handle, 5); pop.Activate(); app.Watched = true; app.Wake();
         }
         void Tray()
         {
             tray = new NotifyIcon { Icon = icon, Text = "WhoAteMyRAM", Visible = true, ContextMenu = new ContextMenu(new MenuItem[] { new MenuItem("Open WhoAteMyRAM", (o, e) => Open()), new MenuItem("Optimize\u2026", (o, e) => Open(8, true)), new MenuItem("Settings", (o, e) => Open(6, false)), new MenuItem("-"), new MenuItem("Quit", (o, e) => Exit()) }) };
-            tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Toggle(); }; tray.MouseDoubleClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); }; tray.BalloonTipClicked += (o, e) => Open();
+            tray.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) Toggle(); }; tray.MouseDoubleClick += (o, e) => { if (e.Button == MouseButtons.Left) Open(); };
         }
+        void Show(Notice n)
+        {
+            if (card != null) card.Close(); Card mine = card = new Card(app, n, () => Open(n.Page, false)); mine.FormClosed += (o, e) => { if (card == mine) card = null; Post(mine.Dispose); };
+            mine.Show(); ShowWindow(mine.Handle, 8);
+        }
+        /// Says what is new, one thing at a time. What cannot be shown now is not marked as told, so it comes later.
         void Tell()
         {
-            View v = app.View; if (tray == null || v == null) return;
+            View v = app.View; if (tray == null || v == null || pop != null || card != null || Notice.Quiet) return;
             foreach (Finding f in v.Findings) if (f.Severity == 0 && (f.Kind == "pressure" || f.Kind == "commit") && DateTime.Now - lowAt > TimeSpan.FromMinutes(30))
-            { lowAt = DateTime.Now; Group g = Answer.Eater(v.Groups, v.Now.Total); tray.ShowBalloonTip(10000, "Your computer is running out of memory", g == null ? f.Evidence[0] : g.Label + " holds " + Fmt.Size(g.PrivWs) + " of RAM.", ToolTipIcon.Warning); return; }
-            foreach (Finding f in v.Findings) if (f.Severity < 2 && f.Kind.EndsWith("-leak") && told.Add(f.Id)) { tray.ShowBalloonTip(10000, f.Title.Length > 60 ? f.Title.Substring(0, 60) : f.Title, f.Evidence[0], ToolTipIcon.Warning); return; }
-            foreach (Finding f in v.Findings) if (f.Severity < 2 && f.Kind == "update" && told.Add(f.Id) && !app.Knows(new string[] { f.Id })) { tray.ShowBalloonTip(10000, "An update made a program heavier", f.Title + ". Click the icon to see the comparison.", ToolTipIcon.Info); return; }
+            { lowAt = DateTime.Now; Show(Notice.Low(f, v)); return; }
+            foreach (Finding f in v.Findings) if (f.Severity < 2 && f.Kind.EndsWith("-leak") && told.Add(f.Id)) { Notice n; lock (app.Engine.Sync) n = Notice.Leak(f); Show(n); return; }
+            foreach (Finding f in v.Findings) if (f.Severity < 2 && f.Kind == "update" && told.Add(f.Id) && !app.Knows(new string[] { f.Id })) { Show(Notice.Update(f, v.Changes)); return; }
             Advice a = app.Advice; List<Tip> safe = a == null ? new List<Tip>() : a.Tips.Where(i => i.Safe).ToList(); bool fresh = false; foreach (Tip i in safe) fresh |= told.Add(i.Id);
-            if (fresh && !app.Knows(safe.Select(i => i.Id))) tray.ShowBalloonTip(10000, Fmt.Plural(safe.Count, "thing") + " can be stopped safely", string.Join(", ", safe.Take(4).Select(i => i.Title).ToArray()) + ". Click the icon to see them.", ToolTipIcon.Info);
+            if (fresh && !app.Knows(safe.Select(i => i.Id))) Show(Notice.Unused(safe));
         }
-        protected override void Dispose(bool d) { if (d) { if (tray != null) tray.Dispose(); if (pop != null) pop.Dispose(); if (win != null) win.Dispose(); ui.Dispose(); } base.Dispose(d); }
+        protected override void Dispose(bool d) { if (d) { if (tray != null) tray.Dispose(); if (pop != null) pop.Dispose(); if (card != null) card.Dispose(); if (win != null) win.Dispose(); ui.Dispose(); } base.Dispose(d); }
     }
 }

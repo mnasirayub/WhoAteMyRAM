@@ -52,7 +52,7 @@ namespace WhoAteMyRAM
         int SafeCount { get { Advice a = app.Advice; return a == null ? 0 : a.Tips.Count(t => t.Safe); } }
 
         // ---- the panel at the tray icon
-        public int MiniHeight(int w) { using (Graphics q = CreateGraphics()) { Graphics old = g; g = q; Tools(); hits.Clear(); clip = new Rectangle(0, 0, w, 5000); int h = Panel(w); g = old; dirty = true; return h; } }
+        public int MiniHeight(int w) { using (Graphics q = CreateGraphics()) { Graphics old = g; g = q; Tools(); hits.Clear(); clip = new Rectangle(0, 0, w, 5000); int h = Note != null ? NoteCard(w) : Panel(w); g = old; dirty = true; return h; } }
         int Panel(int W)
         {
             int x = S(20), w = W - S(40), y = S(18); Box(Look.Page, 0, 0, W, clip.Height); Mark(x, y, S(24)); Text("WhoAteMyRAM", bold, Look.Ink, x + S(34), y, S(180), S(24));

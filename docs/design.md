@@ -30,6 +30,7 @@ Windows, in `windows/`:
 - `App.cs`: sampling every 2 s with a window and every 10 s without, deep scan, settings, single instance, tray icon, which stays when the window closes
 - `Updates.cs`: Update Watch, the record of versions and the comparison
 - `Advisor.cs`: finds unused services, programs and startup entries from an allow list and from evidence; `Tray.cs`: the tray panel and the Optimize page
+- `Notice.cs`: the notifications, drawn by the app itself so that each one can show its evidence. They never take the focus, and wait while a full-screen program or "Do not disturb" is on
 - `setup/Setup.cs`: the setup program; it unpacks the files and runs `install.ps1`
 - `Services.cs`: lists services; stops or starts one through a short-lived elevated PowerShell. Names are checked against an allow list before they reach its command line, and it uses .NET only, so no module from a user folder is loaded with administrator rights
 - `Ui.cs`, `Pages.cs`: one control that draws everything, and only when something changed
